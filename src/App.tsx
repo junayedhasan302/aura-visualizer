@@ -12,6 +12,7 @@ import { DEFAULT_SETTINGS, type VisualizerSettings } from './types/settings';
 import type { VisualizerMode } from './types/visualizer';
 import { vocabularyDB } from './typography/VocabularyDatabase';
 import { VISUALIZER_MODES } from './visualizers';
+import { InteractiveWorldViewport } from './worlds/InteractiveWorldViewport';
 
 const INITIAL_STATS: AudioStatsSnapshot = {
   pitchHz: 0,
@@ -118,13 +119,22 @@ export function App() {
 
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#030306]">
-      {/* Full-screen live Canvas + WebGL visualization */}
-      <VisualizerCanvas
-        mode={mode}
-        settings={settings}
-        analyzeAudio={analyze}
-        onStatsUpdate={setStats}
-      />
+      {/* Full-screen live Canvas / WebGL / Interactive 3D World */}
+      {mode === 'solar-system' || mode === 'cyberpunk-city' ? (
+        <InteractiveWorldViewport
+          world={mode}
+          settings={settings}
+          analyzeAudio={analyze}
+          onStatsUpdate={setStats}
+        />
+      ) : (
+        <VisualizerCanvas
+          mode={mode}
+          settings={settings}
+          analyzeAudio={analyze}
+          onStatsUpdate={setStats}
+        />
+      )}
 
       <AnimatePresence>
         {showStartScreen && (

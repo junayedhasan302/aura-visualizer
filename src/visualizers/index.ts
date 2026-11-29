@@ -21,6 +21,8 @@ export interface ModeMetadata {
 }
 
 export const VISUALIZER_MODES: ModeMetadata[] = [
+  { id: 'solar-system', name: 'Solar System 3D', tagline: 'Interactive 3D planets, moons, Sun & comets', isNew: true },
+  { id: 'cyberpunk-city', name: 'Cyberpunk City 3D', tagline: 'Living 3D neon metropolis & flying traffic', isNew: true },
   { id: 'aurora-fluid', name: 'Aurora Fluid', tagline: 'WebGL GLSL Northern Lights & liquid warp', isNew: true },
   { id: 'cloud-timelapse', name: 'Cloud Timelapse', tagline: 'Volumetric WebGL atmospheric clouds', isNew: true },
   { id: 'kinetic-typography', name: 'Kinetic Words', tagline: 'Infinite 3D English word universe', isNew: true },
@@ -99,6 +101,8 @@ export const VISUALIZER_MODES: ModeMetadata[] = [
 
 export function createVisualizerRegistry(): Record<VisualizerMode, VisualizerRenderer> {
   return {
+    'solar-system': { id: 'solar-system', name: 'Solar System 3D', render: () => {} },
+    'cyberpunk-city': { id: 'cyberpunk-city', name: 'Cyberpunk City 3D', render: () => {} },
     'aurora-fluid': new WebGLShaderVisualizer('aurora-fluid', 'Aurora Fluid'),
     'cloud-timelapse': new WebGLShaderVisualizer('cloud-timelapse', 'Cloud Timelapse'),
     'kinetic-typography': new KineticTypographyVisualizer(),
