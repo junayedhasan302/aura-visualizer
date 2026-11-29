@@ -4,9 +4,6 @@ import { ColorEngine } from '../services/colorEngine';
 import type { AudioAnalysisFrame } from '../types/audio';
 import type { VisualizerSettings } from '../types/settings';
 import type { AudioStatsSnapshot } from '../components/VisualizerCanvas';
-import { CosmicHUD } from './cosmic/CosmicHUD';
-import { CosmicUniverseWorld } from './cosmic/CosmicUniverseWorld';
-import type { CosmicObjectEntry, CosmicScaleId } from './cosmic/cosmicCatalog';
 import { CyberpunkCityWorld } from './cyberpunk/CyberpunkCityWorld';
 import { CyberpunkHUD } from './cyberpunk/CyberpunkHUD';
 import type {
@@ -20,7 +17,7 @@ import { SolarSystemWorld } from './solar/SolarSystemWorld';
 import type { CelestialBodyData, MoonData, SolarThemeId } from './solar/solarData';
 
 interface InteractiveWorldViewportProps {
-  world: 'cosmic-universe' | 'solar-system' | 'cyberpunk-city';
+  world: 'solar-system' | 'cyberpunk-city';
   settings: VisualizerSettings;
   analyzeAudio: (settings: VisualizerSettings, deltaTime: number) => AudioAnalysisFrame;
   onStatsUpdate?: (stats: AudioStatsSnapshot) => void;
@@ -35,7 +32,6 @@ export function InteractiveWorldViewport({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const solarRef = useRef<SolarSystemWorld | null>(null);
   const cyberRef = useRef<CyberpunkCityWorld | null>(null);
-  const cosmicRef = useRef<CosmicUniverseWorld | null>(null);
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -43,10 +39,6 @@ export function InteractiveWorldViewport({
   analyzeRef.current = analyzeAudio;
   const statsCbRef = useRef(onStatsUpdate);
   statsCbRef.current = onStatsUpdate;
-
-  // Cosmic Universe state
-  const [cosmicScale, setCosmicScale] = useState<CosmicScaleId>('milky-way');
-  const [selectedCosmicObject, setSelectedCosmicObject] = useState<CosmicObjectEntry | null>(null);
 
   // Solar System HUD state
   const [selectedBody, setSelectedBody] = useState<CelestialBodyData | null>(null);
@@ -64,10 +56,6 @@ export function InteractiveWorldViewport({
   const [cyberTheme, setCyberTheme] = useState<CyberThemeId>('neon-tokyo');
   const [activeDistrictId, setActiveDistrictId] = useState('downtown');
 
-  const isSolarActive =
-    world === 'solar-system' ||
-    (world === 'cosmic-universe' && (cosmicScale === 'earth' || cosmicScale === 'solar-system'));
-
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -84,28 +72,15 @@ export function InteractiveWorldViewport({
 
     let solar: SolarSystemWorld | null = null;
     let cyber: CyberpunkCityWorld | null = null;
-    let cosmic: CosmicUniverseWorld | null = null;
 
-    if (isSolarActive) {
+    if (world === 'solar-system') {
       solar = new SolarSystemWorld(renderer.domElement, window.innerWidth, window.innerHeight);
-      if (world === 'cosmic-universe' && cosmicScale === 'earth') {
-        const hit = solar.focusById('earth');
-        if (hit) setSelectedBody(hit.body ?? null);
-      }
       solarRef.current = solar;
-      cyberRef.current = null;
-      cosmicRef.current = null;
-    } else if (world === 'cosmic-universe') {
-      cosmic = new CosmicUniverseWorld(renderer.domElement, window.innerWidth, window.innerHeight);
-      cosmic.setScale(cosmicScale);
-      cosmicRef.current = cosmic;
-      solarRef.current = null;
       cyberRef.current = null;
     } else {
       cyber = new CyberpunkCityWorld(renderer.domElement, window.innerWidth, window.innerHeight);
       cyberRef.current = cyber;
       solarRef.current = null;
-      cosmicRef.current = null;
     }
 
     const handleResize = () => {
@@ -114,32 +89,24 @@ export function InteractiveWorldViewport({
       renderer.setSize(w, h);
       solar?.resize(w, h);
       cyber?.resize(w, h);
-      cosmic?.resize(w, h);
     };
     window.addEventListener('resize', handleResize);
 
-    // Click-to-select planets, moons, stars, galaxies & black holes
+    // Click-to-select planets / moons in Solar System
     let pointerDownPos = { x: 0, y: 0 };
     const onPointerDown = (e: PointerEvent) => {
       pointerDownPos = { x: e.clientX, y: e.clientY };
     };
     const onPointerUp = (e: PointerEvent) => {
+      if (!solar) return;
       const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (moved > 6) return;
+      if (moved > 6) return; // Was a camera drag, not a click
       const ndcX = (e.clientX / window.innerWidth) * 2 - 1;
       const ndcY = -(e.clientY / window.innerHeight) * 2 + 1;
-
-      if (solar) {
-        const hit = solar.pickAtNormalizedCoords(ndcX, ndcY);
-        if (hit) {
-          setSelectedBody(hit.body ?? null);
-          setSelectedMoon(hit.moon ?? null);
-        }
-      } else if (cosmic) {
-        const hit = cosmic.pickAtNormalizedCoords(ndcX, ndcY);
-        if (hit) {
-          setSelectedCosmicObject(hit);
-        }
+      const hit = solar.pickAtNormalizedCoords(ndcX, ndcY);
+      if (hit) {
+        setSelectedBody(hit.body ?? null);
+        setSelectedMoon(hit.moon ?? null);
       }
     };
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
@@ -169,8 +136,6 @@ export function InteractiveWorldViewport({
           lastDateUpdate = now;
           setSimDateLabel(dateStr);
         }
-      } else if (cosmic) {
-        cosmic.update(renderer, dt, elapsed, audio, palette);
       } else if (cyber) {
         cyber.update(renderer, dt, elapsed, audio, palette);
       }
@@ -201,51 +166,14 @@ export function InteractiveWorldViewport({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       solar?.dispose();
-      cosmic?.dispose();
       cyber?.dispose();
       renderer.dispose();
     };
-  }, [world, isSolarActive, cosmicScale]);
+  }, [world]);
 
   return (
     <>
       <div ref={containerRef} className="fixed inset-0 w-full h-full z-0" />
-      {world === 'cosmic-universe' && (
-        <CosmicHUD
-          currentScale={cosmicScale}
-          selectedObject={selectedCosmicObject}
-          onSelectScale={(s) => {
-            setCosmicScale(s);
-            setSelectedCosmicObject(null);
-            if (s !== 'earth' && s !== 'solar-system') {
-              cosmicRef.current?.setScale(s);
-            }
-          }}
-          onSelectCatalogObject={(entry) => {
-            setCosmicScale(entry.scaleLevel);
-            setSelectedCosmicObject(entry);
-            window.setTimeout(() => {
-              cosmicRef.current?.focusCatalogObject(entry);
-            }, 60);
-          }}
-          onSelectSolarBody={(id) => {
-            setCosmicScale('solar-system');
-            setSelectedCosmicObject(null);
-            window.setTimeout(() => {
-              const hit = solarRef.current?.focusById(id);
-              if (hit) {
-                setSelectedBody(hit.body ?? null);
-                setSelectedMoon(hit.moon ?? null);
-              }
-            }, 80);
-          }}
-          onResetCamera={() => {
-            setSelectedCosmicObject(null);
-            solarRef.current?.resetCamera();
-            cosmicRef.current?.resetCamera();
-          }}
-        />
-      )}
       {world === 'solar-system' && (
         <SolarSystemHUD
           selectedBody={selectedBody}
