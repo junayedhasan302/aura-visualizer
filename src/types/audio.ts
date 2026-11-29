@@ -1,8 +1,11 @@
 export type AudioStatus = 'idle' | 'requesting' | 'active' | 'paused' | 'error';
 
+export type AudioSourceType = 'mic' | 'tab';
+
 export type AudioErrorType =
   | 'permission-denied'
   | 'no-device'
+  | 'no-audio-track'
   | 'not-supported'
   | 'context-failed'
   | 'unknown';

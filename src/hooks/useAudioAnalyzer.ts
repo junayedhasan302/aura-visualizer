@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioEngine } from '../services/audioEngine';
-import type { AudioAnalysisFrame, AudioError, AudioStatus } from '../types/audio';
+import type {
+  AudioAnalysisFrame,
+  AudioError,
+  AudioSourceType,
+  AudioStatus,
+} from '../types/audio';
 import type { VisualizerSettings } from '../types/settings';
 
 export interface UseAudioAnalyzerResult {
   status: AudioStatus;
+  sourceType: AudioSourceType;
   error: AudioError | null;
   isSupported: boolean;
-  start: () => Promise<void>;
+  isTabSupported: boolean;
+  start: (source?: AudioSourceType) => Promise<void>;
   stop: () => Promise<void>;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
@@ -16,8 +23,10 @@ export interface UseAudioAnalyzerResult {
 
 export function useAudioAnalyzer(settings: VisualizerSettings): UseAudioAnalyzerResult {
   const [status, setStatus] = useState<AudioStatus>('idle');
+  const [sourceType, setSourceType] = useState<AudioSourceType>('tab');
   const [error, setError] = useState<AudioError | null>(null);
   const [isSupported] = useState<boolean>(() => AudioEngine.isSupported());
+  const [isTabSupported] = useState<boolean>(() => AudioEngine.isTabCaptureSupported());
 
   const engineRef = useRef<AudioEngine | null>(null);
   if (!engineRef.current) {
@@ -27,12 +36,12 @@ export function useAudioAnalyzer(settings: VisualizerSettings): UseAudioAnalyzer
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
-  // Apply real-time FFT / smoothing changes without restarting the mic stream
+  // Apply real-time FFT / smoothing changes without restarting the stream
   useEffect(() => {
     engineRef.current?.updateSettings(settings);
   }, [settings]);
 
-  // Ensure microphone tracks and AudioContext are released when leaving the page
+  // Ensure tracks and AudioContext are released when leaving the page
   useEffect(() => {
     const cleanup = () => {
       void engineRef.current?.stop();
@@ -46,21 +55,24 @@ export function useAudioAnalyzer(settings: VisualizerSettings): UseAudioAnalyzer
     };
   }, []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (requestedSource: AudioSourceType = 'mic') => {
     const engine = engineRef.current;
     if (!engine) return;
 
     setError(null);
+    setSourceType(requestedSource);
     setStatus('requesting');
 
     try {
-      await engine.start(settingsRef.current);
+      await engine.start(settingsRef.current, requestedSource, () => {
+        setStatus('idle');
+      });
       setStatus('active');
     } catch (err) {
       const audioErr = err as AudioError;
       setError({
         type: audioErr?.type ?? 'unknown',
-        message: audioErr?.message ?? 'Unable to start microphone capture.',
+        message: audioErr?.message ?? 'Unable to start audio capture.',
         detail: audioErr?.detail,
       });
       setStatus('error');
@@ -89,8 +101,10 @@ export function useAudioAnalyzer(settings: VisualizerSettings): UseAudioAnalyzer
 
   return {
     status,
+    sourceType,
     error,
     isSupported,
+    isTabSupported,
     start,
     stop,
     pause,

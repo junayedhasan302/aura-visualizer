@@ -1,10 +1,10 @@
-import type { AudioAnalysisFrame, AudioError } from '../types/audio';
+import type { AudioAnalysisFrame, AudioError, AudioSourceType } from '../types/audio';
 import type { FftSizeOption, VisualizerSettings } from '../types/settings';
 import { clamp } from '../utils/smoothing';
 import { FrequencyAnalyzer } from './frequencyAnalyzer';
 
 /**
- * Local-only Web Audio API microphone capture and FFT analysis engine.
+ * Local-only Web Audio API capture (Microphone or Browser Tab Audio) and FFT analysis engine.
  * Never uploads, records, or persists audio outside browser memory.
  */
 export class AudioEngine {
@@ -15,6 +15,7 @@ export class AudioEngine {
   private analyzerModule: FrequencyAnalyzer;
   private isPausedState = false;
   private isActiveState = false;
+  private activeSourceType: AudioSourceType = 'mic';
 
   constructor(initialFftSize: FftSizeOption = 2048) {
     this.analyzerModule = new FrequencyAnalyzer(initialFftSize);
@@ -25,12 +26,39 @@ export class AudioEngine {
       typeof window !== 'undefined' &&
       typeof navigator !== 'undefined' &&
       Boolean(navigator.mediaDevices?.getUserMedia) &&
-      Boolean(window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
+      Boolean(
+        window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      )
     );
   }
 
-  public async start(settings: VisualizerSettings): Promise<void> {
-    if (!AudioEngine.isSupported()) {
+  public static isTabCaptureSupported(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      Boolean(navigator.mediaDevices?.getDisplayMedia) &&
+      Boolean(
+        window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      )
+    );
+  }
+
+  public async start(
+    settings: VisualizerSettings,
+    sourceType: AudioSourceType = 'mic',
+    onExternalStop?: () => void
+  ): Promise<void> {
+    if (sourceType === 'tab' && !AudioEngine.isTabCaptureSupported()) {
+      throw this.createError(
+        'not-supported',
+        'Browser tab audio capture is not supported in this browser.',
+        'Use Chrome or Edge on desktop to capture audio from another browser tab (e.g. YouTube).'
+      );
+    }
+
+    if (sourceType === 'mic' && !AudioEngine.isSupported()) {
       throw this.createError(
         'not-supported',
         'Your browser does not support Web Audio or live microphone capture.',
@@ -41,23 +69,19 @@ export class AudioEngine {
     // Ensure clean state before starting
     await this.stop();
 
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
-        video: false,
-      });
-    } catch (err) {
-      // Fallback to basic audio constraints if advanced constraints are rejected
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      } catch (fallbackErr) {
-        throw this.mapMediaError(fallbackErr ?? err);
-      }
+    const stream =
+      sourceType === 'tab'
+        ? await this.captureTabStream()
+        : await this.captureMicStream();
+
+    const audioTracks = stream.getAudioTracks();
+    if (audioTracks.length === 0) {
+      stream.getTracks().forEach((track) => track.stop());
+      throw this.createError(
+        'no-audio-track',
+        'No audio track was shared.',
+        'In the browser picker, select your YouTube or music tab and make sure "Also share tab audio" is checked.'
+      );
     }
 
     try {
@@ -76,14 +100,26 @@ export class AudioEngine {
       analyser.minDecibels = -95;
       analyser.maxDecibels = -15;
 
-      const source = ctx.createMediaStreamSource(stream);
-      // Connect source -> analyser ONLY (never to destination to prevent feedback)
+      // Feed only the audio track(s) into Web Audio so video doesn't interfere
+      const audioOnlyStream = new MediaStream(audioTracks);
+      const source = ctx.createMediaStreamSource(audioOnlyStream);
+      // Connect source -> analyser ONLY (never to destination to prevent echo/feedback)
       source.connect(analyser);
+
+      // Handle user clicking browser's "Stop sharing" button or closing the captured tab
+      audioTracks[0].addEventListener('ended', () => {
+        if (this.stream === stream) {
+          void this.stop().then(() => {
+            onExternalStop?.();
+          });
+        }
+      });
 
       this.stream = stream;
       this.audioContext = ctx;
       this.analyser = analyser;
       this.source = source;
+      this.activeSourceType = sourceType;
       this.analyzerModule.resize(settings.fftSize);
       this.analyzerModule.reset();
       this.isActiveState = true;
@@ -95,6 +131,45 @@ export class AudioEngine {
         'Unable to initialize the browser audio processor.',
         err instanceof Error ? err.message : undefined
       );
+    }
+  }
+
+  private async captureMicStream(): Promise<MediaStream> {
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+        video: false,
+      });
+    } catch (err) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      } catch (fallbackErr) {
+        throw this.mapMediaError(fallbackErr ?? err, 'mic');
+      }
+    }
+  }
+
+  private async captureTabStream(): Promise<MediaStream> {
+    try {
+      // Request minimal video (required by getDisplayMedia spec) + high-fidelity tab audio
+      return await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          width: { ideal: 1 },
+          height: { ideal: 1 },
+          frameRate: { ideal: 1 },
+        },
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+      });
+    } catch (err) {
+      throw this.mapMediaError(err, 'tab');
     }
   }
 
@@ -198,9 +273,20 @@ export class AudioEngine {
     return this.isPausedState;
   }
 
-  private mapMediaError(err: unknown): AudioError {
+  public get sourceType(): AudioSourceType {
+    return this.activeSourceType;
+  }
+
+  private mapMediaError(err: unknown, sourceType: AudioSourceType): AudioError {
     if (err instanceof DOMException) {
-      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'AbortError') {
+        if (sourceType === 'tab') {
+          return this.createError(
+            'permission-denied',
+            'Tab audio sharing was cancelled or denied.',
+            'Click "Listen to Browser Tab", choose your YouTube/music tab, and click Share.'
+          );
+        }
         return this.createError(
           'permission-denied',
           'Microphone access was denied.',
@@ -210,22 +296,24 @@ export class AudioEngine {
       if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
         return this.createError(
           'no-device',
-          'No microphone was detected.',
-          'Connect a microphone or select an active input device in your system settings.'
+          sourceType === 'tab' ? 'No shareable audio source was found.' : 'No microphone was detected.',
+          sourceType === 'tab'
+            ? 'Open a tab playing audio (like YouTube) and try again.'
+            : 'Connect a microphone or select an active input device in your system settings.'
         );
       }
       if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
         return this.createError(
           'context-failed',
-          'Microphone is currently in use by another application.',
-          'Close other apps using the microphone and try again.'
+          'Audio source is currently unavailable or in use.',
+          'Close other apps blocking the audio device and try again.'
         );
       }
     }
 
     return this.createError(
       'unknown',
-      'Could not access the microphone.',
+      sourceType === 'tab' ? 'Could not capture browser tab audio.' : 'Could not access the microphone.',
       err instanceof Error ? err.message : 'An unexpected audio error occurred.'
     );
   }

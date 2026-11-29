@@ -5,17 +5,19 @@ import {
   Mic,
   MicOff,
   Minimize2,
+  MonitorPlay,
   Pause,
   Play,
   SlidersHorizontal,
 } from 'lucide-react';
-import type { AudioStatus } from '../types/audio';
+import type { AudioSourceType, AudioStatus } from '../types/audio';
 import type { VisualizerSettings } from '../types/settings';
 import type { VisualizerMode } from '../types/visualizer';
 import { ModeSelector } from './ModeSelector';
 
 interface ControlPanelProps {
   status: AudioStatus;
+  sourceType: AudioSourceType;
   mode: VisualizerMode;
   settings: VisualizerSettings;
   isFullscreen: boolean;
@@ -37,6 +39,7 @@ interface ControlPanelProps {
 
 export function ControlPanel({
   status,
+  sourceType,
   mode,
   settings,
   isFullscreen,
@@ -74,6 +77,15 @@ export function ControlPanel({
           <div className="flex items-center gap-1.5 ml-auto">
             {isListening ? (
               <>
+                <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-[11px] text-emerald-200">
+                  {sourceType === 'tab' ? (
+                    <MonitorPlay className="w-3 h-3" />
+                  ) : (
+                    <Mic className="w-3 h-3" />
+                  )}
+                  <span>{sourceType === 'tab' ? 'Tab Audio' : 'Mic'}</span>
+                </span>
+
                 <button
                   type="button"
                   onClick={isPaused ? onResume : onPause}

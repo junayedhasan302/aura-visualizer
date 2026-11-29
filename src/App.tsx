@@ -28,8 +28,18 @@ export function App() {
   const [stats, setStats] = useState<AudioStatsSnapshot>(INITIAL_STATS);
   const [isIdleHidden, setIsIdleHidden] = useState(false);
 
-  const { status, error, isSupported, start, stop, pause, resume, analyze } =
-    useAudioAnalyzer(settings);
+  const {
+    status,
+    sourceType,
+    error,
+    isSupported,
+    isTabSupported,
+    start,
+    stop,
+    pause,
+    resume,
+    analyze,
+  } = useAudioAnalyzer(settings);
   const { isFullscreen, isSupported: isFullscreenSupported, toggleFullscreen } = useFullscreen();
 
   const showStartScreen = status === 'idle' || status === 'requesting' || status === 'error';
@@ -85,9 +95,11 @@ export function App() {
         {showStartScreen && (
           <StartScreen
             status={status}
+            sourceType={sourceType}
             error={error}
             isSupported={isSupported}
-            onStart={() => void start()}
+            isTabSupported={isTabSupported}
+            onStart={(source) => void start(source)}
           />
         )}
       </AnimatePresence>
@@ -111,6 +123,7 @@ export function App() {
 
           <ControlPanel
             status={status}
+            sourceType={sourceType}
             mode={mode}
             settings={settings}
             isFullscreen={isFullscreen}
@@ -118,7 +131,7 @@ export function App() {
             isSettingsOpen={isSettingsOpen}
             isIdleHidden={isIdleHidden}
             onModeChange={setMode}
-            onStart={() => void start()}
+            onStart={() => void start(sourceType)}
             onStop={() => {
               setIsSettingsOpen(false);
               void stop();
