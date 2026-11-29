@@ -60,18 +60,31 @@ export function ControlPanel({
   const hideCompletely = isFullscreen && isIdleHidden && !isSettingsOpen;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{
-        opacity: hideCompletely ? 0 : isIdleHidden && !isSettingsOpen ? 0.18 : 1,
-        y: hideCompletely ? 16 : 0,
-      }}
-      whileHover={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
-      className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-1.5rem)] max-w-4xl rounded-3xl bg-black/50 backdrop-blur-2xl border border-white/12 px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[0_12px_48px_rgba(0,0,0,0.55)] ${
-        hideCompletely ? 'pointer-events-none' : ''
-      }`}
-    >
+    <>
+      {hideCompletely && isFullscreenSupported && (
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          title="Exit Fullscreen (F)"
+          aria-label="Exit Fullscreen"
+          className="fixed bottom-4 right-4 z-40 p-2.5 rounded-full bg-black/30 hover:bg-black/65 backdrop-blur-md border border-white/15 text-white/45 hover:text-white transition-all duration-200 cursor-pointer"
+        >
+          <Minimize2 className="w-4 h-4" />
+        </button>
+      )}
+
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{
+          opacity: hideCompletely ? 0 : isIdleHidden && !isSettingsOpen ? 0.18 : 1,
+          y: hideCompletely ? 16 : 0,
+        }}
+        whileHover={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: 'easeOut' }}
+        className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-1.5rem)] max-w-4xl rounded-3xl bg-black/50 backdrop-blur-2xl border border-white/12 px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[0_12px_48px_rgba(0,0,0,0.55)] ${
+          hideCompletely ? 'pointer-events-none' : ''
+        }`}
+      >
       <div className="flex flex-col gap-2.5">
         {/* Top row: Mode selector + Action buttons */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -222,6 +235,7 @@ export function ControlPanel({
           </div>
         </div>
       </div>
-    </motion.div>
+      </motion.div>
+    </>
   );
 }

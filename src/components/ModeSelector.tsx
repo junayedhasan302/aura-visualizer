@@ -95,7 +95,7 @@ export function ModeSelector({ mode, onChange }: ModeSelectorProps) {
           >
             <div className="flex items-center justify-between px-1 pb-2 mb-2 border-b border-white/10">
               <span className="text-[11px] uppercase tracking-widest text-white/60">
-                All Visualizations ({VISUALIZER_MODES.length})
+                All Themes ({VISUALIZER_MODES.length})
               </span>
               <span className="text-[10px] text-white/40">Use ← / → keys to switch</span>
             </div>

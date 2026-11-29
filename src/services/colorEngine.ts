@@ -114,19 +114,19 @@ export class ColorEngine {
     const brightnessScale = clamp(settings.brightness, 0.25, 1.8);
     const ampBoost = intensity * 26 * settings.visualIntensity;
 
-    // Primary: Bass-driven deep & warm foundation
-    const pSat = clamp(68 + bass * 26 + intensity * 12 + satBoost, 28, 98);
-    const pLight = clamp((28 + bass * 22 + ampBoost * 0.65 + lightBoost) * brightnessScale, 12, 76);
+    // Primary: Bass-driven deep & warm foundation (rich jewel-tone saturation)
+    const pSat = clamp(74 + bass * 24 + intensity * 12 + satBoost, 30, 99);
+    const pLight = clamp((30 + bass * 22 + ampBoost * 0.65 + lightBoost) * brightnessScale, 14, 76);
     lerpColorInto(this.palette.primary, primaryHue, pSat, pLight, interp);
 
     // Secondary: Mid-driven vibrant & balanced core
-    const sSat = clamp(72 + mid * 24 + satBoost, 32, 98);
-    const sLight = clamp((38 + mid * 24 + ampBoost * 0.75 + lightBoost) * brightnessScale, 18, 82);
+    const sSat = clamp(78 + mid * 22 + satBoost, 34, 99);
+    const sLight = clamp((42 + mid * 24 + ampBoost * 0.75 + lightBoost) * brightnessScale, 20, 84);
     lerpColorInto(this.palette.secondary, secondaryHue, sSat, sLight, interp);
 
     // Accent: Treble-driven bright & energetic highlights (using HSV for vividness)
-    const aSat = clamp(75 + treble * 25 + satBoost * 0.6, 35, 100);
-    const aVal = clamp((62 + treble * 32 + audio.spectralFlux * 16) * brightnessScale, 30, 100);
+    const aSat = clamp(80 + treble * 20 + satBoost * 0.6, 38, 100);
+    const aVal = clamp((68 + treble * 30 + audio.spectralFlux * 16) * brightnessScale, 34, 100);
     const tempAccent = createDynamicColor(accentHue, aSat, 60);
     hsvToDynamicColorInto(accentHue, aSat, aVal, tempAccent);
     lerpColorInto(this.palette.accent, tempAccent.h, tempAccent.s, tempAccent.l, interp * 1.15);

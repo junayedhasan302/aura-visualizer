@@ -25,7 +25,32 @@ export type VisualizerMode =
   | 'laser'
   | 'helix'
   | 'ember'
-  | 'minimal-wave';
+  | 'minimal-wave'
+  | 'milky-way'
+  | 'nebula'
+  | 'borealis'
+  | 'birds'
+  | 'ocean-fish'
+  | 'guitar-strings'
+  | 'smoke'
+  | 'fireflies'
+  | 'lightning'
+  | 'rainforest'
+  | 'sakura'
+  | 'lava-lamp'
+  | 'sunburst'
+  | 'heartbeat'
+  | 'vinyl'
+  | 'snowfall'
+  | 'black-hole'
+  | 'jellyfish'
+  | 'constellation'
+  | 'sand-dunes'
+  | 'tunnel'
+  | 'watercolor'
+  | 'fireworks'
+  | 'comet'
+  | 'crystal';
 
 export interface DynamicColor {
   /** Hue 0..360 */
