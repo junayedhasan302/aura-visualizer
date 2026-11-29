@@ -48,13 +48,22 @@ export function ModeSelector({ mode, onChange }: ModeSelectorProps) {
               aria-selected={active}
               title={item.tagline}
               onClick={() => onChange(item.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium tracking-wide whitespace-nowrap transition-all duration-200 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium tracking-wide whitespace-nowrap transition-all duration-200 cursor-pointer ${
                 active
                   ? 'bg-white text-black shadow-[0_0_16px_rgba(255,255,255,0.28)]'
                   : 'text-white/65 hover:text-white hover:bg-white/10'
               }`}
             >
-              {item.name}
+              <span>{item.name}</span>
+              {item.isNew && (
+                <span
+                  className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded-full leading-tight ${
+                    active ? 'bg-black/15 text-black' : 'bg-cyan-400/20 text-cyan-300'
+                  }`}
+                >
+                  NEW
+                </span>
+              )}
             </button>
           );
         })}
@@ -116,7 +125,18 @@ export function ModeSelector({ mode, onChange }: ModeSelectorProps) {
                         : 'bg-white/6 hover:bg-white/14 text-white/85'
                     }`}
                   >
-                    <div className="text-xs font-medium truncate">{item.name}</div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-medium truncate">{item.name}</span>
+                      {item.isNew && (
+                        <span
+                          className={`text-[8px] font-bold uppercase px-1.5 py-0.2 rounded-full shrink-0 ${
+                            active ? 'bg-black/15 text-black' : 'bg-cyan-400/20 text-cyan-300'
+                          }`}
+                        >
+                          NEW
+                        </span>
+                      )}
+                    </div>
                     <div
                       className={`text-[10px] truncate ${
                         active ? 'text-black/65' : 'text-white/45'

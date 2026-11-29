@@ -26,6 +26,10 @@ export class ColorEngine {
       accent: createDynamicColor(310, 88, 62),
       background: createDynamicColor(240, 55, 8),
       highlight: createDynamicColor(185, 95, 78),
+      kickColor: createDynamicColor(350, 88, 52),
+      guitarColor: createDynamicColor(165, 84, 56),
+      vocalColor: createDynamicColor(285, 86, 66),
+      hihatColor: createDynamicColor(195, 94, 72),
       hueAngle: 225,
       temperature: 0,
     };
@@ -142,6 +146,37 @@ export class ColorEngine {
     const hlSat = clamp(80 + treble * 18 + satBoost * 0.4, 40, 100);
     const hlLight = clamp((65 + intensity * 26 + audio.spectralFlux * 12) * brightnessScale, 42, 94);
     lerpColorInto(this.palette.highlight, hlHue, hlSat, hlLight, interp * 1.2);
+
+    // Per-instrument synchronized color channels
+    const inst = audio.instruments;
+    lerpColorInto(
+      this.palette.kickColor,
+      wrapHue(primaryHue - 25 + inst.beatPulse * 18),
+      clamp(76 + inst.kick * 22, 40, 100),
+      clamp((34 + inst.kick * 28 + inst.beatPulse * 16) * brightnessScale, 16, 78),
+      interp * 1.25
+    );
+    lerpColorInto(
+      this.palette.guitarColor,
+      wrapHue(primaryHue + 95 + inst.guitar * 45),
+      clamp(74 + inst.guitar * 24, 38, 100),
+      clamp((40 + inst.guitar * 28) * brightnessScale, 20, 82),
+      interp * 1.15
+    );
+    lerpColorInto(
+      this.palette.vocalColor,
+      wrapHue(secondaryHue + 115 + inst.vocals * 35),
+      clamp(78 + inst.vocals * 22, 42, 100),
+      clamp((50 + inst.vocals * 30) * brightnessScale, 26, 88),
+      interp * 1.2
+    );
+    lerpColorInto(
+      this.palette.hihatColor,
+      wrapHue(accentHue + 35 + inst.hihat * 40),
+      clamp(82 + inst.hihat * 18, 45, 100),
+      clamp((58 + inst.hihat * 32) * brightnessScale, 32, 94),
+      interp * 1.35
+    );
 
     this.palette.hueAngle = this.baseHue;
     this.palette.temperature = this.temperature;

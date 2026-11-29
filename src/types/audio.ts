@@ -40,6 +40,25 @@ export interface PitchEstimate {
   note: string | null;
 }
 
+export interface InstrumentBreakdown {
+  /** Sub-bass / Kick drum (20-90 Hz), 0..1 */
+  kick: number;
+  /** Bass guitar / synth bass (90-250 Hz), 0..1 */
+  bassGuitar: number;
+  /** Snare / percussion & rhythm (250-700 Hz + transient), 0..1 */
+  snare: number;
+  /** Guitar / piano / harmonic mids (700-2200 Hz), 0..1 */
+  guitar: number;
+  /** Lead vocals / melody (2200-5000 Hz + vocal presence), 0..1 */
+  vocals: number;
+  /** Hi-hats / cymbals / air (5000-16000 Hz), 0..1 */
+  hihat: number;
+  /** Smooth beat-synced pulse (1.0 on beat hit, smooth decay), 0..1 */
+  beatPulse: number;
+  /** Continuous beat-synced phase accumulator */
+  beatPhase: number;
+}
+
 export interface AudioAnalysisFrame {
   timestamp: number;
   isActive: boolean;
@@ -73,4 +92,6 @@ export interface AudioAnalysisFrame {
   softness: number;
   /** 1 when audio signal is actively playing, smoothly 0 when silent/paused */
   playbackActivity: number;
+  /** Separated per-instrument energy & beat-sync pulse */
+  instruments: InstrumentBreakdown;
 }

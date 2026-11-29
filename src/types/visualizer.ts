@@ -50,7 +50,28 @@ export type VisualizerMode =
   | 'watercolor'
   | 'fireworks'
   | 'comet'
-  | 'crystal';
+  | 'crystal'
+  | 'rickshaw-art'
+  | 'lsd-kaleido'
+  | 'liquid-melt'
+  | 'fractal-bloom'
+  | 'chromatic-echo'
+  | 'breathing-wall'
+  | 'dmt-tunnel'
+  | 'aurora-hallucination'
+  | 'spiral-hypnosis'
+  | 'moire-waves'
+  | 'cosmic-eye'
+  | 'mushroom-glow'
+  | 'prism-split'
+  | 'zen-trance'
+  | 'electric-lotus'
+  | 'time-warp'
+  | 'neural-web'
+  | 'infinity-mirror'
+  | 'op-art'
+  | 'astral-drift'
+  | 'psy-smoke';
 
 export interface DynamicColor {
   /** Hue 0..360 */
@@ -78,6 +99,11 @@ export interface ColorPalette {
   background: DynamicColor;
   /** Luminous highlight / glow core */
   highlight: DynamicColor;
+  /** Per-instrument synchronized colors */
+  kickColor: DynamicColor;
+  guitarColor: DynamicColor;
+  vocalColor: DynamicColor;
+  hihatColor: DynamicColor;
   /** Continuous global hue angle 0..360 */
   hueAngle: number;
   /** -1 (cool) to +1 (warm) */

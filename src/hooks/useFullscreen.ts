@@ -45,7 +45,7 @@ export function useFullscreen() {
           await doc.webkitExitFullscreen();
         }
       } else if (root.requestFullscreen) {
-        await root.requestFullscreen();
+        await root.requestFullscreen({ navigationUI: 'hide' });
       } else if (root.webkitRequestFullscreen) {
         await root.webkitRequestFullscreen();
       }

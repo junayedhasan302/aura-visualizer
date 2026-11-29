@@ -24,6 +24,18 @@ export class FrequencyAnalyzer {
   private harshnessFilter = new AttackReleaseFilter(0.32, 0.1);
   private activityFilter = new AttackReleaseFilter(0.65, 0.14);
 
+  // 6-instrument filters & beat detector
+  private kickFilter = new AttackReleaseFilter(0.58, 0.14);
+  private bassGuitarFilter = new AttackReleaseFilter(0.45, 0.12);
+  private snareFilter = new AttackReleaseFilter(0.62, 0.16);
+  private guitarFilter = new AttackReleaseFilter(0.42, 0.12);
+  private vocalsFilter = new AttackReleaseFilter(0.48, 0.14);
+  private hihatFilter = new AttackReleaseFilter(0.65, 0.18);
+  private kickAvgFilter = new AttackReleaseFilter(0.05, 0.03);
+  private beatPulse = 0;
+  private beatPhase = 0;
+  private lastBeatMs = 0;
+
   private pitchDetector: PitchDetector;
   private frame: AudioAnalysisFrame;
 
@@ -65,6 +77,16 @@ export class FrequencyAnalyzer {
       harshness: 0.25,
       softness: 0.75,
       playbackActivity: 0,
+      instruments: {
+        kick: 0,
+        bassGuitar: 0,
+        snare: 0,
+        guitar: 0,
+        vocals: 0,
+        hihat: 0,
+        beatPulse: 0,
+        beatPhase: 0,
+      },
     };
   }
 
@@ -121,6 +143,14 @@ export class FrequencyAnalyzer {
     const vocalStart = Math.max(1, Math.floor(300 / hzPerBin));
     const vocalEnd = Math.min(binCount - 1, Math.ceil(3400 / hzPerBin));
 
+    // 6-instrument sub-band boundaries
+    const kickEnd = Math.min(binCount - 1, Math.ceil(90 / hzPerBin));
+    const bgEnd = Math.min(binCount - 1, Math.ceil(250 / hzPerBin));
+    const snareEnd = Math.min(binCount - 1, Math.ceil(700 / hzPerBin));
+    const guitarEnd = Math.min(binCount - 1, Math.ceil(2200 / hzPerBin));
+    const leadEnd = Math.min(binCount - 1, Math.ceil(5000 / hzPerBin));
+    const hihatEnd = Math.min(binCount - 1, Math.ceil(16000 / hzPerBin));
+
     let bassSum = 0;
     let bassCount = 0;
     let midSum = 0;
@@ -129,6 +159,13 @@ export class FrequencyAnalyzer {
     let trebleCount = 0;
     let vocalSum = 0;
     let vocalCount = 0;
+
+    let kickSum = 0, kickCount = 0;
+    let bgSum = 0, bgCount = 0;
+    let snareSum = 0, snareCount = 0;
+    let guitarSum = 0, guitarCount = 0;
+    let leadSum = 0, leadCount = 0;
+    let hihatSum = 0, hihatCount = 0;
 
     let maxBinVal = 0;
     let maxBinIndex = 0;
@@ -160,6 +197,20 @@ export class FrequencyAnalyzer {
       if (i >= vocalStart && i <= vocalEnd) {
         vocalSum += val;
         vocalCount++;
+      }
+
+      if (i >= bassStart && i <= kickEnd) {
+        kickSum += val; kickCount++;
+      } else if (i > kickEnd && i <= bgEnd) {
+        bgSum += val; bgCount++;
+      } else if (i > bgEnd && i <= snareEnd) {
+        snareSum += val; snareCount++;
+      } else if (i > snareEnd && i <= guitarEnd) {
+        guitarSum += val; guitarCount++;
+      } else if (i > guitarEnd && i <= leadEnd) {
+        leadSum += val; leadCount++;
+      } else if (i > leadEnd && i <= hihatEnd) {
+        hihatSum += val; hihatCount++;
       }
 
       if (i > 0 && val > maxBinVal) {
@@ -245,6 +296,35 @@ export class FrequencyAnalyzer {
       this.frame.playbackActivity = 0;
     }
 
+    // 6-instrument normalized levels & beat-sync pulse
+    const rawKick = softCompress((kickCount > 0 ? kickSum / kickCount : 0) * sens * settings.bassSensitivity * 1.15);
+    const rawBg = softCompress((bgCount > 0 ? bgSum / bgCount : 0) * sens * settings.bassSensitivity * 1.2);
+    const rawSnare = softCompress(((snareCount > 0 ? snareSum / snareCount : 0) + normFlux * 0.35) * sens * 1.25);
+    const rawGuitar = softCompress((guitarCount > 0 ? guitarSum / guitarCount : 0) * sens * 1.3);
+    const rawLead = softCompress((leadCount > 0 ? leadSum / leadCount : 0) * sens * 1.35);
+    const rawHihat = softCompress((hihatCount > 0 ? hihatSum / hihatCount : 0) * sens * settings.trebleSensitivity * 1.5);
+
+    this.frame.instruments.kick = this.kickFilter.update(rawKick, dtScale);
+    this.frame.instruments.bassGuitar = this.bassGuitarFilter.update(rawBg, dtScale);
+    this.frame.instruments.snare = this.snareFilter.update(rawSnare, dtScale);
+    this.frame.instruments.guitar = this.guitarFilter.update(rawGuitar, dtScale);
+    this.frame.instruments.vocals = this.vocalsFilter.update(rawLead, dtScale);
+    this.frame.instruments.hihat = this.hihatFilter.update(rawHihat, dtScale);
+
+    // Beat detection on kick + snare onset with 150ms cooldown
+    const beatEnergy = rawKick * 0.72 + rawSnare * 0.28;
+    const avgBeat = this.kickAvgFilter.update(beatEnergy, dtScale);
+    const nowMs = this.frame.timestamp;
+    if (hasAudioSignal && beatEnergy > avgBeat * 1.26 + 0.08 && nowMs - this.lastBeatMs > 150) {
+      this.beatPulse = 1.0;
+      this.lastBeatMs = nowMs;
+    } else {
+      this.beatPulse *= Math.pow(0.018, clamp(deltaTime, 0.004, 0.05));
+    }
+    this.beatPhase += deltaTime * (1.2 + this.beatPulse * 2.8) * this.frame.playbackActivity;
+    this.frame.instruments.beatPulse = this.beatPulse;
+    this.frame.instruments.beatPhase = this.beatPhase;
+
     // Fundamental pitch via YIN
     this.pitchDetector.detect(this.waveform, sampleRate, rawRms, this.frame.pitch);
 
@@ -264,6 +344,14 @@ export class FrequencyAnalyzer {
     this.frame.spectralFlux = this.fluxFilter.update(0, dtScale);
     this.frame.vocalEnergy = this.vocalFilter.update(0, dtScale);
     this.frame.playbackActivity = this.activityFilter.update(0, dtScale);
+    this.frame.instruments.kick = this.kickFilter.update(0, dtScale);
+    this.frame.instruments.bassGuitar = this.bassGuitarFilter.update(0, dtScale);
+    this.frame.instruments.snare = this.snareFilter.update(0, dtScale);
+    this.frame.instruments.guitar = this.guitarFilter.update(0, dtScale);
+    this.frame.instruments.vocals = this.vocalsFilter.update(0, dtScale);
+    this.frame.instruments.hihat = this.hihatFilter.update(0, dtScale);
+    this.beatPulse *= 0.85;
+    this.frame.instruments.beatPulse = this.beatPulse;
     this.frame.dominantFrequency = 0;
     this.frame.pitch.frequency = 0;
     this.frame.pitch.confidence = 0;
@@ -291,6 +379,15 @@ export class FrequencyAnalyzer {
     this.vocalFilter.reset();
     this.harshnessFilter.reset(0.25);
     this.activityFilter.reset(0);
+    this.kickFilter.reset();
+    this.bassGuitarFilter.reset();
+    this.snareFilter.reset();
+    this.guitarFilter.reset();
+    this.vocalsFilter.reset();
+    this.hihatFilter.reset();
+    this.kickAvgFilter.reset();
+    this.beatPulse = 0;
+    this.beatPhase = 0;
     this.pitchDetector.reset();
     this.spectrum.fill(0);
     this.smoothedSpectrum.fill(0);

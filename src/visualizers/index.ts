@@ -5,6 +5,8 @@ import { ExtendedVisualizer } from './ExtendedVisualizers';
 import { FluidVisualizer } from './FluidVisualizer';
 import { NeonVisualizer } from './NeonVisualizer';
 import { ParticleVisualizer } from './ParticleVisualizer';
+import { PsychedelicVisualizer } from './PsychedelicVisualizers';
+import { RickshawArtVisualizer } from './RickshawArtVisualizer';
 import { SolidColorVisualizer } from './SolidColorVisualizer';
 import { SpectrumVisualizer } from './SpectrumVisualizer';
 import { ThematicVisualizer } from './ThematicVisualizers';
@@ -13,11 +15,33 @@ export interface ModeMetadata {
   id: VisualizerMode;
   name: string;
   tagline: string;
+  isNew?: boolean;
 }
 
 export const VISUALIZER_MODES: ModeMetadata[] = [
+  { id: 'rickshaw-art', name: 'Rickshaw Art', tagline: 'Progressive Bangladeshi folk illusions', isNew: true },
   { id: 'solid', name: 'Solid Aura', tagline: 'Full-screen tune-reactive solid colors' },
   { id: 'solid-vocal', name: 'Vocal Pop', tagline: 'Solid colors popping with lyrics' },
+  { id: 'lsd-kaleido', name: 'Sacred Mandala', tagline: '12-fold psychedelic mandala', isNew: true },
+  { id: 'liquid-melt', name: 'Liquid Melt', tagline: 'Eye-soothing melting waves', isNew: true },
+  { id: 'fractal-bloom', name: 'Fractal Bloom', tagline: 'Recursive blooming lotus', isNew: true },
+  { id: 'chromatic-echo', name: 'Chromatic Echo', tagline: 'Delayed RGB phantom trails', isNew: true },
+  { id: 'breathing-wall', name: 'Breathing Geometry', tagline: 'Undulating optical honeycomb', isNew: true },
+  { id: 'dmt-tunnel', name: 'Hyperspace', tagline: 'Infinite sacred geometry tunnel', isNew: true },
+  { id: 'aurora-hallucination', name: 'Lucid Mirage', tagline: 'Shimmering heat-mirage orbs', isNew: true },
+  { id: 'spiral-hypnosis', name: 'Hypno Vortex', tagline: 'Counter-rotating optical spiral', isNew: true },
+  { id: 'moire-waves', name: 'Moiré Illusion', tagline: 'Interfering phantom wave grids', isNew: true },
+  { id: 'cosmic-eye', name: 'Third Eye', tagline: 'Luminous vocal-reactive iris', isNew: true },
+  { id: 'mushroom-glow', name: 'Mycelium Glow', tagline: 'Bioluminescent forest glow', isNew: true },
+  { id: 'prism-split', name: 'Prism Split', tagline: 'Spectral light dispersion', isNew: true },
+  { id: 'zen-trance', name: 'Zen Trance', tagline: 'Ultra-soothing morphing fields', isNew: true },
+  { id: 'electric-lotus', name: 'Electric Lotus', tagline: 'Neon petals synced to guitar', isNew: true },
+  { id: 'time-warp', name: 'Time Warp', tagline: 'Spacetime grid bending on beats', isNew: true },
+  { id: 'neural-web', name: 'Neural Dream', tagline: 'Synaptic instrument pulses', isNew: true },
+  { id: 'infinity-mirror', name: 'Infinity Mirror', tagline: 'Deep receding portal frames', isNew: true },
+  { id: 'op-art', name: 'Op-Art Pulse', tagline: 'Mesmerizing concentric waves', isNew: true },
+  { id: 'astral-drift', name: 'Astral Drift', tagline: 'Weightless dream-cloud ribbons', isNew: true },
+  { id: 'psy-smoke', name: 'Psychedelic Haze', tagline: 'Iridescent curling rainbow smoke', isNew: true },
   { id: 'aurora', name: 'Aurora', tagline: 'Northern-light ribbons' },
   { id: 'borealis', name: 'Borealis', tagline: 'Shifting polar aurora curtains' },
   { id: 'milky-way', name: 'Milky Way', tagline: 'Galactic dust band & starlight' },
@@ -69,8 +93,29 @@ export const VISUALIZER_MODES: ModeMetadata[] = [
 
 export function createVisualizerRegistry(): Record<VisualizerMode, VisualizerRenderer> {
   return {
+    'rickshaw-art': new RickshawArtVisualizer(),
     solid: new SolidColorVisualizer('solid'),
     'solid-vocal': new SolidColorVisualizer('solid-vocal'),
+    'lsd-kaleido': new PsychedelicVisualizer('lsd-kaleido', 'Sacred Mandala'),
+    'liquid-melt': new PsychedelicVisualizer('liquid-melt', 'Liquid Melt'),
+    'fractal-bloom': new PsychedelicVisualizer('fractal-bloom', 'Fractal Bloom'),
+    'chromatic-echo': new PsychedelicVisualizer('chromatic-echo', 'Chromatic Echo'),
+    'breathing-wall': new PsychedelicVisualizer('breathing-wall', 'Breathing Geometry'),
+    'dmt-tunnel': new PsychedelicVisualizer('dmt-tunnel', 'Hyperspace'),
+    'aurora-hallucination': new PsychedelicVisualizer('aurora-hallucination', 'Lucid Mirage'),
+    'spiral-hypnosis': new PsychedelicVisualizer('spiral-hypnosis', 'Hypno Vortex'),
+    'moire-waves': new PsychedelicVisualizer('moire-waves', 'Moiré Illusion'),
+    'cosmic-eye': new PsychedelicVisualizer('cosmic-eye', 'Third Eye'),
+    'mushroom-glow': new PsychedelicVisualizer('mushroom-glow', 'Mycelium Glow'),
+    'prism-split': new PsychedelicVisualizer('prism-split', 'Prism Split'),
+    'zen-trance': new PsychedelicVisualizer('zen-trance', 'Zen Trance'),
+    'electric-lotus': new PsychedelicVisualizer('electric-lotus', 'Electric Lotus'),
+    'time-warp': new PsychedelicVisualizer('time-warp', 'Time Warp'),
+    'neural-web': new PsychedelicVisualizer('neural-web', 'Neural Dream'),
+    'infinity-mirror': new PsychedelicVisualizer('infinity-mirror', 'Infinity Mirror'),
+    'op-art': new PsychedelicVisualizer('op-art', 'Op-Art Pulse'),
+    'astral-drift': new PsychedelicVisualizer('astral-drift', 'Astral Drift'),
+    'psy-smoke': new PsychedelicVisualizer('psy-smoke', 'Psychedelic Haze'),
     aurora: new AuroraVisualizer(),
     fluid: new FluidVisualizer(),
     neon: new NeonVisualizer(),
