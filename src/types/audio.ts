@@ -1,6 +1,14 @@
 export type AudioStatus = 'idle' | 'requesting' | 'active' | 'paused' | 'error';
 
-export type AudioSourceType = 'mic' | 'tab';
+export type AudioSourceType = 'mic' | 'tab' | 'file';
+
+export interface FilePlaybackState {
+  fileName: string;
+  currentTime: number;
+  duration: number;
+  isPlaying: boolean;
+  volume: number;
+}
 
 export type AudioErrorType =
   | 'permission-denied'

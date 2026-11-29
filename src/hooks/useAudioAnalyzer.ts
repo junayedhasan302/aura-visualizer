@@ -5,6 +5,7 @@ import type {
   AudioError,
   AudioSourceType,
   AudioStatus,
+  FilePlaybackState,
 } from '../types/audio';
 import type { VisualizerSettings } from '../types/settings';
 
@@ -14,7 +15,11 @@ export interface UseAudioAnalyzerResult {
   error: AudioError | null;
   isSupported: boolean;
   isTabSupported: boolean;
+  fileState: FilePlaybackState | null;
   start: (source?: AudioSourceType) => Promise<void>;
+  startFile: (file: File) => Promise<void>;
+  seekFile: (timeSec: number) => void;
+  setFileVolume: (vol: number) => void;
   stop: () => Promise<void>;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
@@ -25,6 +30,7 @@ export function useAudioAnalyzer(settings: VisualizerSettings): UseAudioAnalyzer
   const [status, setStatus] = useState<AudioStatus>('idle');
   const [sourceType, setSourceType] = useState<AudioSourceType>('tab');
   const [error, setError] = useState<AudioError | null>(null);
+  const [fileState, setFileState] = useState<FilePlaybackState | null>(null);
   const [isSupported] = useState<boolean>(() => AudioEngine.isSupported());
   const [isTabSupported] = useState<boolean>(() => AudioEngine.isTabCaptureSupported());
 
@@ -36,12 +42,22 @@ export function useAudioAnalyzer(settings: VisualizerSettings): UseAudioAnalyzer
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
-  // Apply real-time FFT / smoothing changes without restarting the stream
   useEffect(() => {
     engineRef.current?.updateSettings(settings);
   }, [settings]);
 
-  // Ensure tracks and AudioContext are released when leaving the page
+  // Poll file playback progress lightly (4 Hz) only when playing a local file
+  useEffect(() => {
+    if (sourceType !== 'file' || (status !== 'active' && status !== 'paused')) {
+      setFileState(null);
+      return;
+    }
+    const id = window.setInterval(() => {
+      setFileState(engineRef.current?.getFilePlaybackState() ?? null);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [sourceType, status]);
+
   useEffect(() => {
     const cleanup = () => {
       void engineRef.current?.stop();
@@ -57,7 +73,7 @@ export function useAudioAnalyzer(settings: VisualizerSettings): UseAudioAnalyzer
 
   const start = useCallback(async (requestedSource: AudioSourceType = 'mic') => {
     const engine = engineRef.current;
-    if (!engine) return;
+    if (!engine || requestedSource === 'file') return;
 
     setError(null);
     setSourceType(requestedSource);
@@ -79,8 +95,44 @@ export function useAudioAnalyzer(settings: VisualizerSettings): UseAudioAnalyzer
     }
   }, []);
 
+  const startFile = useCallback(async (file: File) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+
+    setError(null);
+    setSourceType('file');
+    setStatus('requesting');
+
+    try {
+      await engine.startFile(file, settingsRef.current, () => {
+        setStatus('paused');
+      });
+      setFileState(engine.getFilePlaybackState());
+      setStatus('active');
+    } catch (err) {
+      const audioErr = err as AudioError;
+      setError({
+        type: audioErr?.type ?? 'unknown',
+        message: audioErr?.message ?? 'Unable to play audio file.',
+        detail: audioErr?.detail,
+      });
+      setStatus('error');
+    }
+  }, []);
+
+  const seekFile = useCallback((timeSec: number) => {
+    engineRef.current?.seekFile(timeSec);
+    setFileState(engineRef.current?.getFilePlaybackState() ?? null);
+  }, []);
+
+  const setFileVolume = useCallback((vol: number) => {
+    engineRef.current?.setFileVolume(vol);
+    setFileState(engineRef.current?.getFilePlaybackState() ?? null);
+  }, []);
+
   const stop = useCallback(async () => {
     await engineRef.current?.stop();
+    setFileState(null);
     setError(null);
     setStatus('idle');
   }, []);
@@ -105,7 +157,11 @@ export function useAudioAnalyzer(settings: VisualizerSettings): UseAudioAnalyzer
     error,
     isSupported,
     isTabSupported,
+    fileState,
     start,
+    startFile,
+    seekFile,
+    setFileVolume,
     stop,
     pause,
     resume,

@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { AlertCircle, Mic, MonitorPlay, ShieldCheck, Sparkles } from 'lucide-react';
+import { AlertCircle, FileAudio, Mic, MonitorPlay, ShieldCheck, Sparkles } from 'lucide-react';
+import { useRef } from 'react';
 import type { AudioError, AudioSourceType, AudioStatus } from '../types/audio';
 
 interface StartScreenProps {
@@ -9,6 +10,7 @@ interface StartScreenProps {
   isSupported: boolean;
   isTabSupported: boolean;
   onStart: (source: AudioSourceType) => void;
+  onSelectFile: (file: File) => void;
 }
 
 export function StartScreen({
@@ -18,8 +20,10 @@ export function StartScreen({
   isSupported,
   isTabSupported,
   onStart,
+  onSelectFile,
 }: StartScreenProps) {
   const isRequesting = status === 'requesting';
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   return (
     <motion.div
@@ -36,15 +40,15 @@ export function StartScreen({
       >
         <div className="mb-5 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/10 text-xs tracking-widest uppercase text-white/70">
           <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
-          <span>Real-Time Audio Canvas</span>
+          <span>Generative Audiovisual Universe</span>
         </div>
 
         <h1 className="text-6xl sm:text-7xl font-extralight tracking-[0.26em] text-white mb-3 pl-[0.26em]">
           AURA
         </h1>
 
-        <p className="text-base sm:text-lg font-light text-white/70 tracking-wide mb-9">
-          Turn sound into color.
+        <p className="text-base sm:text-lg font-light text-white/75 tracking-wide mb-9">
+          Feel the Sound. See the Universe.
         </p>
 
         {!isSupported && !isTabSupported ? (
@@ -95,16 +99,34 @@ export function StartScreen({
                 </button>
               )}
 
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="audio/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) onSelectFile(file);
+                  e.target.value = '';
+                }}
+              />
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isRequesting}
+                className="group w-full sm:w-80 inline-flex items-center justify-center gap-3 px-7 py-3.5 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-white font-medium text-sm tracking-wide transition-all duration-200 disabled:opacity-60 cursor-pointer"
+              >
+                <FileAudio className="w-4 h-4 transition-transform group-hover:scale-110" />
+                <span>Play Local Audio File</span>
+              </button>
+
               {isSupported && (
                 <button
                   type="button"
                   onClick={() => onStart('mic')}
                   disabled={isRequesting}
-                  className={`group w-full sm:w-80 inline-flex items-center justify-center gap-3 px-7 py-3.5 rounded-full font-medium text-sm tracking-wide transition-all duration-200 disabled:opacity-60 disabled:cursor-wait cursor-pointer ${
-                    isTabSupported
-                      ? 'bg-white/10 hover:bg-white/18 border border-white/15 text-white'
-                      : 'bg-white text-black shadow-[0_0_40px_rgba(255,255,255,0.22)] hover:scale-[1.02]'
-                  }`}
+                  className="group w-full sm:w-80 inline-flex items-center justify-center gap-3 px-7 py-3.5 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-white/90 font-medium text-sm tracking-wide transition-all duration-200 disabled:opacity-60 disabled:cursor-wait cursor-pointer"
                 >
                   <Mic className="w-4 h-4 transition-transform group-hover:scale-110" />
                   <span>

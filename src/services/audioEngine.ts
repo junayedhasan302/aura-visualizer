@@ -1,17 +1,22 @@
-import type { AudioAnalysisFrame, AudioError, AudioSourceType } from '../types/audio';
+import type { AudioAnalysisFrame, AudioError, AudioSourceType, FilePlaybackState } from '../types/audio';
 import type { FftSizeOption, VisualizerSettings } from '../types/settings';
 import { clamp } from '../utils/smoothing';
 import { FrequencyAnalyzer } from './frequencyAnalyzer';
 
 /**
- * Local-only Web Audio API capture (Microphone or Browser Tab Audio) and FFT analysis engine.
- * Never uploads, records, or persists audio outside browser memory.
+ * Local-only Web Audio API capture (Microphone, Browser Tab Audio, or Local Audio File)
+ * and FFT analysis engine. Never uploads audio outside browser memory.
  */
 export class AudioEngine {
   private audioContext: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
-  private source: MediaStreamAudioSourceNode | null = null;
+  private source: MediaStreamAudioSourceNode | MediaElementAudioSourceNode | null = null;
+  private gainNode: GainNode | null = null;
   private stream: MediaStream | null = null;
+  private audioElement: HTMLAudioElement | null = null;
+  private objectUrl: string | null = null;
+  private fileName = '';
+  private fileVolume = 0.85;
   private analyzerModule: FrequencyAnalyzer;
   private isPausedState = false;
   private isActiveState = false;
@@ -173,8 +178,100 @@ export class AudioEngine {
     }
   }
 
+  public async startFile(
+    file: File,
+    settings: VisualizerSettings,
+    onEnded?: () => void
+  ): Promise<void> {
+    await this.stop();
+
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+
+      const url = URL.createObjectURL(file);
+      const audioEl = new Audio();
+      audioEl.src = url;
+      audioEl.crossOrigin = 'anonymous';
+      audioEl.preload = 'auto';
+
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = settings.fftSize;
+      analyser.smoothingTimeConstant = clamp(settings.smoothing, 0.05, 0.96);
+      analyser.minDecibels = -95;
+      analyser.maxDecibels = -15;
+
+      const gain = ctx.createGain();
+      gain.gain.value = this.fileVolume;
+
+      const source = ctx.createMediaElementSource(audioEl);
+      source.connect(gain);
+      gain.connect(analyser);
+      analyser.connect(ctx.destination);
+
+      audioEl.addEventListener('ended', () => {
+        onEnded?.();
+      });
+
+      await audioEl.play();
+
+      this.audioContext = ctx;
+      this.analyser = analyser;
+      this.source = source;
+      this.gainNode = gain;
+      this.audioElement = audioEl;
+      this.objectUrl = url;
+      this.fileName = file.name;
+      this.activeSourceType = 'file';
+      this.analyzerModule.resize(settings.fftSize);
+      this.analyzerModule.reset();
+      this.isActiveState = true;
+      this.isPausedState = false;
+    } catch (err) {
+      await this.stop();
+      throw this.createError(
+        'context-failed',
+        'Unable to play this audio file.',
+        err instanceof Error ? err.message : 'Ensure the file is a valid MP3, WAV, OGG, or FLAC track.'
+      );
+    }
+  }
+
+  public seekFile(timeSec: number): void {
+    if (this.audioElement && Number.isFinite(timeSec)) {
+      this.audioElement.currentTime = clamp(timeSec, 0, this.audioElement.duration || 0);
+    }
+  }
+
+  public setFileVolume(vol: number): void {
+    this.fileVolume = clamp(vol, 0, 1);
+    if (this.gainNode) {
+      this.gainNode.gain.value = this.fileVolume;
+    }
+  }
+
+  public getFilePlaybackState(): FilePlaybackState | null {
+    if (this.activeSourceType !== 'file' || !this.audioElement) return null;
+    return {
+      fileName: this.fileName,
+      currentTime: this.audioElement.currentTime || 0,
+      duration: Number.isFinite(this.audioElement.duration) ? this.audioElement.duration : 0,
+      isPlaying: !this.audioElement.paused && !this.audioElement.ended,
+      volume: this.fileVolume,
+    };
+  }
+
   public async pause(): Promise<void> {
     this.isPausedState = true;
+    if (this.audioElement && !this.audioElement.paused) {
+      this.audioElement.pause();
+    }
     if (this.audioContext && this.audioContext.state === 'running') {
       try {
         await this.audioContext.suspend();
@@ -193,11 +290,43 @@ export class AudioEngine {
         // Ignore resume errors
       }
     }
+    if (this.audioElement && this.audioElement.paused) {
+      try {
+        await this.audioElement.play();
+      } catch {
+        // Ignore play errors
+      }
+    }
   }
 
   public async stop(): Promise<void> {
     this.isActiveState = false;
     this.isPausedState = false;
+
+    if (this.audioElement) {
+      try {
+        this.audioElement.pause();
+        this.audioElement.src = '';
+      } catch {
+        // Ignore
+      }
+      this.audioElement = null;
+    }
+
+    if (this.objectUrl) {
+      URL.revokeObjectURL(this.objectUrl);
+      this.objectUrl = null;
+    }
+    this.fileName = '';
+
+    if (this.gainNode) {
+      try {
+        this.gainNode.disconnect();
+      } catch {
+        // Ignore
+      }
+      this.gainNode = null;
+    }
 
     if (this.source) {
       try {

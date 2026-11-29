@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import {
   Activity,
+  FileAudio,
   Maximize2,
   Mic,
   MicOff,
@@ -9,8 +10,9 @@ import {
   Pause,
   Play,
   SlidersHorizontal,
+  Volume2,
 } from 'lucide-react';
-import type { AudioSourceType, AudioStatus } from '../types/audio';
+import type { AudioSourceType, AudioStatus, FilePlaybackState } from '../types/audio';
 import type { VisualizerSettings } from '../types/settings';
 import type { VisualizerMode } from '../types/visualizer';
 import { ModeSelector } from './ModeSelector';
@@ -18,6 +20,7 @@ import { ModeSelector } from './ModeSelector';
 interface ControlPanelProps {
   status: AudioStatus;
   sourceType: AudioSourceType;
+  fileState: FilePlaybackState | null;
   mode: VisualizerMode;
   settings: VisualizerSettings;
   isFullscreen: boolean;
@@ -29,6 +32,8 @@ interface ControlPanelProps {
   onStop: () => void;
   onPause: () => void;
   onResume: () => void;
+  onSeekFile: (timeSec: number) => void;
+  onSetFileVolume: (vol: number) => void;
   onUpdateSetting: <K extends keyof VisualizerSettings>(
     key: K,
     value: VisualizerSettings[K]
@@ -37,9 +42,17 @@ interface ControlPanelProps {
   onToggleSettings: () => void;
 }
 
+function formatTime(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
 export function ControlPanel({
   status,
   sourceType,
+  fileState,
   mode,
   settings,
   isFullscreen,
@@ -51,6 +64,8 @@ export function ControlPanel({
   onStop,
   onPause,
   onResume,
+  onSeekFile,
+  onSetFileVolume,
   onUpdateSetting,
   onToggleFullscreen,
   onToggleSettings,
@@ -96,10 +111,14 @@ export function ControlPanel({
                 <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-[11px] text-emerald-200">
                   {sourceType === 'tab' ? (
                     <MonitorPlay className="w-3 h-3" />
+                  ) : sourceType === 'file' ? (
+                    <FileAudio className="w-3 h-3" />
                   ) : (
                     <Mic className="w-3 h-3" />
                   )}
-                  <span>{sourceType === 'tab' ? 'Tab Audio' : 'Mic'}</span>
+                  <span>
+                    {sourceType === 'tab' ? 'Tab Audio' : sourceType === 'file' ? 'Audio File' : 'Mic'}
+                  </span>
                 </span>
 
                 <button
@@ -183,6 +202,44 @@ export function ControlPanel({
             )}
           </div>
         </div>
+
+        {/* File Playback Scrubber (when playing a local MP3/WAV/OGG/FLAC) */}
+        {sourceType === 'file' && fileState && (
+          <div className="flex items-center gap-3 pt-1.5 border-t border-white/8 text-[11px] text-white/75">
+            <span className="truncate max-w-32 sm:max-w-48 font-medium text-white/90">
+              {fileState.fileName}
+            </span>
+            <span className="font-mono text-[10px] text-white/50 shrink-0">
+              {formatTime(fileState.currentTime)}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(1, fileState.duration)}
+              step={0.5}
+              value={fileState.currentTime}
+              onChange={(e) => onSeekFile(parseFloat(e.target.value))}
+              className="flex-1 aura-slider"
+              aria-label="Seek audio track"
+            />
+            <span className="font-mono text-[10px] text-white/50 shrink-0">
+              {formatTime(fileState.duration)}
+            </span>
+            <div className="hidden sm:flex items-center gap-1.5 w-20 shrink-0">
+              <Volume2 className="w-3.5 h-3.5 text-white/55 shrink-0" />
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.02}
+                value={fileState.volume}
+                onChange={(e) => onSetFileVolume(parseFloat(e.target.value))}
+                className="w-full aura-slider"
+                aria-label="Volume"
+              />
+            </div>
+          </div>
+        )}
 
         {/* Bottom row: Quick tactile sliders */}
         <div className="grid grid-cols-3 gap-3 sm:gap-5 pt-1 border-t border-white/8">

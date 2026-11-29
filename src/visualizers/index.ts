@@ -3,6 +3,7 @@ import { AuroraVisualizer } from './AuroraVisualizer';
 import { DreamVisualizer } from './DreamVisualizer';
 import { ExtendedVisualizer } from './ExtendedVisualizers';
 import { FluidVisualizer } from './FluidVisualizer';
+import { KineticTypographyVisualizer } from './KineticTypographyVisualizer';
 import { NeonVisualizer } from './NeonVisualizer';
 import { ParticleVisualizer } from './ParticleVisualizer';
 import { PsychedelicVisualizer } from './PsychedelicVisualizers';
@@ -10,6 +11,7 @@ import { RickshawArtVisualizer } from './RickshawArtVisualizer';
 import { SolidColorVisualizer } from './SolidColorVisualizer';
 import { SpectrumVisualizer } from './SpectrumVisualizer';
 import { ThematicVisualizer } from './ThematicVisualizers';
+import { WebGLShaderVisualizer } from './WebGLShaderVisualizers';
 
 export interface ModeMetadata {
   id: VisualizerMode;
@@ -19,6 +21,10 @@ export interface ModeMetadata {
 }
 
 export const VISUALIZER_MODES: ModeMetadata[] = [
+  { id: 'aurora-fluid', name: 'Aurora Fluid', tagline: 'WebGL GLSL Northern Lights & liquid warp', isNew: true },
+  { id: 'cloud-timelapse', name: 'Cloud Timelapse', tagline: 'Volumetric WebGL atmospheric clouds', isNew: true },
+  { id: 'kinetic-typography', name: 'Kinetic Words', tagline: 'Infinite 3D English word universe', isNew: true },
+  { id: 'liquid-galaxy', name: 'Liquid Galaxy', tagline: 'WebGL cosmic nebula distortion', isNew: true },
   { id: 'rickshaw-art', name: 'Rickshaw Art', tagline: 'Progressive Bangladeshi folk illusions', isNew: true },
   { id: 'solid', name: 'Solid Aura', tagline: 'Full-screen tune-reactive solid colors' },
   { id: 'solid-vocal', name: 'Vocal Pop', tagline: 'Solid colors popping with lyrics' },
@@ -93,6 +99,10 @@ export const VISUALIZER_MODES: ModeMetadata[] = [
 
 export function createVisualizerRegistry(): Record<VisualizerMode, VisualizerRenderer> {
   return {
+    'aurora-fluid': new WebGLShaderVisualizer('aurora-fluid', 'Aurora Fluid'),
+    'cloud-timelapse': new WebGLShaderVisualizer('cloud-timelapse', 'Cloud Timelapse'),
+    'kinetic-typography': new KineticTypographyVisualizer(),
+    'liquid-galaxy': new WebGLShaderVisualizer('liquid-galaxy', 'Liquid Galaxy'),
     'rickshaw-art': new RickshawArtVisualizer(),
     solid: new SolidColorVisualizer('solid'),
     'solid-vocal': new SolidColorVisualizer('solid-vocal'),

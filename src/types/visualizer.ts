@@ -2,6 +2,11 @@ import type { AudioAnalysisFrame } from './audio';
 import type { VisualizerSettings } from './settings';
 
 export type VisualizerMode =
+  | 'aurora-fluid'
+  | 'cloud-timelapse'
+  | 'kinetic-typography'
+  | 'liquid-galaxy'
+  | 'rickshaw-art'
   | 'solid'
   | 'solid-vocal'
   | 'aurora'

@@ -7,8 +7,10 @@ import { StartScreen } from './components/StartScreen';
 import { VisualizerCanvas, type AudioStatsSnapshot } from './components/VisualizerCanvas';
 import { useAudioAnalyzer } from './hooks/useAudioAnalyzer';
 import { useFullscreen } from './hooks/useFullscreen';
+import type { AuraPreset } from './presets/PresetManager';
 import { DEFAULT_SETTINGS, type VisualizerSettings } from './types/settings';
 import type { VisualizerMode } from './types/visualizer';
+import { vocabularyDB } from './typography/VocabularyDatabase';
 import { VISUALIZER_MODES } from './visualizers';
 
 const INITIAL_STATS: AudioStatsSnapshot = {
@@ -23,7 +25,7 @@ const INITIAL_STATS: AudioStatsSnapshot = {
 };
 
 export function App() {
-  const [mode, setMode] = useState<VisualizerMode>('aurora');
+  const [mode, setMode] = useState<VisualizerMode>('aurora-fluid');
   const [settings, setSettings] = useState<VisualizerSettings>(DEFAULT_SETTINGS);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [stats, setStats] = useState<AudioStatsSnapshot>(INITIAL_STATS);
@@ -35,7 +37,11 @@ export function App() {
     error,
     isSupported,
     isTabSupported,
+    fileState,
     start,
+    startFile,
+    seekFile,
+    setFileVolume,
     stop,
     pause,
     resume,
@@ -52,7 +58,17 @@ export function App() {
     []
   );
 
+  const handleApplyPreset = useCallback((preset: AuraPreset) => {
+    setMode(preset.mode);
+    setSettings((prev) => {
+      const merged = { ...prev, ...preset.settings };
+      vocabularyDB.setCategory(merged.vocabCategory);
+      return merged;
+    });
+  }, []);
+
   const handleResetSettings = useCallback(() => {
+    vocabularyDB.setCategory('all');
     setSettings((prev) => ({ ...DEFAULT_SETTINGS, showStats: prev.showStats }));
   }, []);
 
@@ -71,6 +87,7 @@ export function App() {
     };
 
     const handleKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
       wake();
       if (e.key === 'f' || e.key === 'F') {
         void toggleFullscreen();
@@ -101,7 +118,7 @@ export function App() {
 
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#030306]">
-      {/* Full-screen live Canvas visualization (also powers ambient idle backdrop) */}
+      {/* Full-screen live Canvas + WebGL visualization */}
       <VisualizerCanvas
         mode={mode}
         settings={settings}
@@ -118,6 +135,7 @@ export function App() {
             isSupported={isSupported}
             isTabSupported={isTabSupported}
             onStart={(source) => void start(source)}
+            onSelectFile={(file) => void startFile(file)}
           />
         )}
       </AnimatePresence>
@@ -131,8 +149,10 @@ export function App() {
           <AnimatePresence>
             {isSettingsOpen && (
               <SettingsPanel
+                mode={mode}
                 settings={settings}
                 onUpdate={handleUpdateSetting}
+                onApplyPreset={handleApplyPreset}
                 onReset={handleResetSettings}
                 onClose={() => setIsSettingsOpen(false)}
               />
@@ -142,6 +162,7 @@ export function App() {
           <ControlPanel
             status={status}
             sourceType={sourceType}
+            fileState={fileState}
             mode={mode}
             settings={settings}
             isFullscreen={isFullscreen}
@@ -156,6 +177,8 @@ export function App() {
             }}
             onPause={() => void pause()}
             onResume={() => void resume()}
+            onSeekFile={seekFile}
+            onSetFileVolume={setFileVolume}
             onUpdateSetting={handleUpdateSetting}
             onToggleFullscreen={() => void toggleFullscreen()}
             onToggleSettings={() => setIsSettingsOpen((v) => !v)}
