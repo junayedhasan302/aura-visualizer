@@ -2,6 +2,7 @@ import type { AudioAnalysisFrame } from './audio';
 import type { VisualizerSettings } from './settings';
 
 export type VisualizerMode =
+  | 'cosmic-universe'
   | 'solar-system'
   | 'cyberpunk-city'
   | 'aurora-fluid'

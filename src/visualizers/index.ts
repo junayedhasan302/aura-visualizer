@@ -21,6 +21,7 @@ export interface ModeMetadata {
 }
 
 export const VISUALIZER_MODES: ModeMetadata[] = [
+  { id: 'cosmic-universe', name: 'Cosmic Universe 3D', tagline: '9-scale cosmos: Earth to Observable Universe & Multiverse', isNew: true },
   { id: 'solar-system', name: 'Solar System 3D', tagline: 'Interactive 3D planets, moons, Sun & comets', isNew: true },
   { id: 'cyberpunk-city', name: 'Cyberpunk City 3D', tagline: 'Living 3D neon metropolis & flying traffic', isNew: true },
   { id: 'aurora-fluid', name: 'Aurora Fluid', tagline: 'WebGL GLSL Northern Lights & liquid warp', isNew: true },
@@ -101,6 +102,7 @@ export const VISUALIZER_MODES: ModeMetadata[] = [
 
 export function createVisualizerRegistry(): Record<VisualizerMode, VisualizerRenderer> {
   return {
+    'cosmic-universe': { id: 'cosmic-universe', name: 'Cosmic Universe 3D', render: () => {} },
     'solar-system': { id: 'solar-system', name: 'Solar System 3D', render: () => {} },
     'cyberpunk-city': { id: 'cyberpunk-city', name: 'Cyberpunk City 3D', render: () => {} },
     'aurora-fluid': new WebGLShaderVisualizer('aurora-fluid', 'Aurora Fluid'),

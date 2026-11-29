@@ -120,7 +120,7 @@ export function App() {
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#030306]">
       {/* Full-screen live Canvas / WebGL / Interactive 3D World */}
-      {mode === 'solar-system' || mode === 'cyberpunk-city' ? (
+      {mode === 'cosmic-universe' || mode === 'solar-system' || mode === 'cyberpunk-city' ? (
         <InteractiveWorldViewport
           world={mode}
           settings={settings}
