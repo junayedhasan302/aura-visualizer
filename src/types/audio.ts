@@ -65,4 +65,12 @@ export interface AudioAnalysisFrame {
   spectralCentroid: number;
   /** Normalized spectral flux (0..1, transient/onset) */
   spectralFlux: number;
+  /** Vocal / lyrics presence energy (300-3400 Hz), 0..1 */
+  vocalEnergy: number;
+  /** Harshness / sharpness of the tune (0 = soft, 1 = harsh/aggressive) */
+  harshness: number;
+  /** Softness of the tune (1 - harshness), 0..1 */
+  softness: number;
+  /** 1 when audio signal is actively playing, smoothly 0 when silent/paused */
+  playbackActivity: number;
 }

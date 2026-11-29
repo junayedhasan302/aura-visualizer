@@ -90,7 +90,7 @@ export function VisualizerCanvas({
 
     let rafId = 0;
     let lastTime = performance.now();
-    let elapsed = 0;
+    let motionTime = 0;
     let lastStatsEmit = 0;
     let disposed = false;
 
@@ -98,21 +98,26 @@ export function VisualizerCanvas({
       if (disposed) return;
 
       const deltaMs = Math.min(50, Math.max(1, now - lastTime));
-      const deltaTime = deltaMs / 1000;
+      const rawDeltaTime = deltaMs / 1000;
       lastTime = now;
-      elapsed += deltaTime;
 
       const qualityScale = perfMonitor.recordFrame(deltaMs);
       const currentSettings = settingsRef.current;
-      const audio = analyzeRef.current(currentSettings, deltaTime);
+      const audio = analyzeRef.current(currentSettings, rawDeltaTime);
       const activeMode = modeRef.current;
+
+      // Freeze motion when active audio source (e.g. YouTube tab) is silent/paused;
+      // keep gentle ambient motion on Start Screen before listening begins.
+      const motionScale = audio.isActive ? audio.playbackActivity : 0.65;
+      const effectiveDelta = rawDeltaTime * motionScale;
+      motionTime += effectiveDelta;
 
       const palette = colorEngine.update(
         audio,
         currentSettings,
         activeMode,
-        elapsed,
-        deltaTime
+        motionTime,
+        rawDeltaTime
       );
 
       const renderContext: VisualizerContext = {
@@ -120,8 +125,8 @@ export function VisualizerCanvas({
         width,
         height,
         dpr,
-        time: elapsed,
-        deltaTime,
+        time: motionTime,
+        deltaTime: effectiveDelta,
         audio,
         palette,
         settings: currentSettings,
@@ -130,7 +135,7 @@ export function VisualizerCanvas({
 
       // Smooth cross-fade between previous and active visualizer modes
       if (transitionRef.current < 1 && prevModeRef.current) {
-        transitionRef.current = Math.min(1, transitionRef.current + deltaTime * 1.65);
+        transitionRef.current = Math.min(1, transitionRef.current + rawDeltaTime * 1.65);
         const prevRenderer = registry[prevModeRef.current];
         const nextRenderer = registry[activeMode];
         prevRenderer.render(renderContext, 1 - transitionRef.current);

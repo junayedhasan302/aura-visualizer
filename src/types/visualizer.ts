@@ -2,12 +2,30 @@ import type { AudioAnalysisFrame } from './audio';
 import type { VisualizerSettings } from './settings';
 
 export type VisualizerMode =
+  | 'solid'
+  | 'solid-vocal'
   | 'aurora'
   | 'fluid'
   | 'neon'
   | 'particle'
   | 'spectrum'
-  | 'dream';
+  | 'dream'
+  | 'prism'
+  | 'pulse'
+  | 'cyber-grid'
+  | 'starfield'
+  | 'kaleidoscope'
+  | 'ribbon'
+  | 'orb'
+  | 'equalizer'
+  | 'eclipse'
+  | 'matrix-rain'
+  | 'spiral'
+  | 'ripple'
+  | 'laser'
+  | 'helix'
+  | 'ember'
+  | 'minimal-wave';
 
 export interface DynamicColor {
   /** Hue 0..360 */

@@ -57,17 +57,20 @@ export function ControlPanel({
 }: ControlPanelProps) {
   const isListening = status === 'active' || status === 'paused';
   const isPaused = status === 'paused';
+  const hideCompletely = isFullscreen && isIdleHidden && !isSettingsOpen;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{
-        opacity: isIdleHidden && !isSettingsOpen ? 0.18 : 1,
-        y: 0,
+        opacity: hideCompletely ? 0 : isIdleHidden && !isSettingsOpen ? 0.18 : 1,
+        y: hideCompletely ? 16 : 0,
       }}
-      whileHover={{ opacity: 1 }}
+      whileHover={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: 'easeOut' }}
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-1.5rem)] max-w-4xl rounded-3xl bg-black/50 backdrop-blur-2xl border border-white/12 px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[0_12px_48px_rgba(0,0,0,0.55)]"
+      className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-1.5rem)] max-w-4xl rounded-3xl bg-black/50 backdrop-blur-2xl border border-white/12 px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[0_12px_48px_rgba(0,0,0,0.55)] ${
+        hideCompletely ? 'pointer-events-none' : ''
+      }`}
     >
       <div className="flex flex-col gap-2.5">
         {/* Top row: Mode selector + Action buttons */}
@@ -149,8 +152,12 @@ export function ControlPanel({
               <button
                 type="button"
                 onClick={onToggleFullscreen}
-                className="p-2 rounded-full bg-white/8 text-white/70 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
-                title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-colors cursor-pointer text-xs font-medium ${
+                  isFullscreen
+                    ? 'bg-white text-black'
+                    : 'bg-white/10 text-white/85 hover:text-white hover:bg-white/18'
+                }`}
+                title={isFullscreen ? 'Exit fullscreen (F)' : 'True Fullscreen (F)'}
                 aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
               >
                 {isFullscreen ? (
@@ -158,6 +165,7 @@ export function ControlPanel({
                 ) : (
                   <Maximize2 className="w-3.5 h-3.5" />
                 )}
+                <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Fullscreen'}</span>
               </button>
             )}
           </div>

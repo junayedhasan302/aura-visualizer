@@ -20,6 +20,9 @@ export class FrequencyAnalyzer {
   private intensityFilter = new AttackReleaseFilter(0.38, 0.09);
   private centroidFilter = new AttackReleaseFilter(0.25, 0.12);
   private fluxFilter = new AttackReleaseFilter(0.55, 0.18);
+  private vocalFilter = new AttackReleaseFilter(0.52, 0.16);
+  private harshnessFilter = new AttackReleaseFilter(0.32, 0.1);
+  private activityFilter = new AttackReleaseFilter(0.65, 0.14);
 
   private pitchDetector: PitchDetector;
   private frame: AudioAnalysisFrame;
@@ -58,6 +61,10 @@ export class FrequencyAnalyzer {
       waveform: this.waveform,
       spectralCentroid: 0.35,
       spectralFlux: 0,
+      vocalEnergy: 0,
+      harshness: 0.25,
+      softness: 0.75,
+      playbackActivity: 0,
     };
   }
 
@@ -111,6 +118,8 @@ export class FrequencyAnalyzer {
     const midEnd = Math.min(binCount - 1, Math.ceil(4000 / hzPerBin));
     const trebleStart = midEnd + 1;
     const trebleEnd = Math.min(binCount - 1, Math.ceil(20000 / hzPerBin));
+    const vocalStart = Math.max(1, Math.floor(300 / hzPerBin));
+    const vocalEnd = Math.min(binCount - 1, Math.ceil(3400 / hzPerBin));
 
     let bassSum = 0;
     let bassCount = 0;
@@ -118,6 +127,8 @@ export class FrequencyAnalyzer {
     let midCount = 0;
     let trebleSum = 0;
     let trebleCount = 0;
+    let vocalSum = 0;
+    let vocalCount = 0;
 
     let maxBinVal = 0;
     let maxBinIndex = 0;
@@ -144,6 +155,11 @@ export class FrequencyAnalyzer {
       } else if (i >= trebleStart && i <= trebleEnd) {
         trebleSum += val;
         trebleCount++;
+      }
+
+      if (i >= vocalStart && i <= vocalEnd) {
+        vocalSum += val;
+        vocalCount++;
       }
 
       if (i > 0 && val > maxBinVal) {
@@ -206,6 +222,29 @@ export class FrequencyAnalyzer {
     const normFlux = clamp((fluxSum / Math.max(1, binCount * 0.04)) * sens, 0, 1);
     this.frame.spectralFlux = this.fluxFilter.update(normFlux, dtScale);
 
+    // Vocal / lyrics presence (300-3400 Hz)
+    const rawVocal = softCompress((vocalCount > 0 ? vocalSum / vocalCount : 0) * sens * 1.35);
+    this.frame.vocalEnergy = this.vocalFilter.update(rawVocal, dtScale);
+
+    // Tune harshness vs softness (high treble + flux + centroid = harsh/energetic)
+    const rawHarsh = clamp(
+      this.frame.bands.treble * 0.48 +
+      this.frame.spectralFlux * 0.34 +
+      this.frame.spectralCentroid * 0.25 -
+      this.frame.bands.bass * 0.12,
+      0,
+      1
+    );
+    this.frame.harshness = this.harshnessFilter.update(rawHarsh, dtScale);
+    this.frame.softness = 1 - this.frame.harshness;
+
+    // Playback activity: 1 when song is playing, smoothly 0 when silent/paused
+    const hasAudioSignal = rawRms > 0.0035 || totalMagSum > 0.025;
+    this.frame.playbackActivity = this.activityFilter.update(hasAudioSignal ? 1 : 0, dtScale);
+    if (this.frame.playbackActivity < 0.015) {
+      this.frame.playbackActivity = 0;
+    }
+
     // Fundamental pitch via YIN
     this.pitchDetector.detect(this.waveform, sampleRate, rawRms, this.frame.pitch);
 
@@ -223,6 +262,8 @@ export class FrequencyAnalyzer {
     this.frame.peak *= 0.88;
     this.frame.intensity = this.intensityFilter.update(0, dtScale);
     this.frame.spectralFlux = this.fluxFilter.update(0, dtScale);
+    this.frame.vocalEnergy = this.vocalFilter.update(0, dtScale);
+    this.frame.playbackActivity = this.activityFilter.update(0, dtScale);
     this.frame.dominantFrequency = 0;
     this.frame.pitch.frequency = 0;
     this.frame.pitch.confidence = 0;
@@ -247,6 +288,9 @@ export class FrequencyAnalyzer {
     this.intensityFilter.reset();
     this.centroidFilter.reset();
     this.fluxFilter.reset();
+    this.vocalFilter.reset();
+    this.harshnessFilter.reset(0.25);
+    this.activityFilter.reset(0);
     this.pitchDetector.reset();
     this.spectrum.fill(0);
     this.smoothedSpectrum.fill(0);

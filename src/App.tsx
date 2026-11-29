@@ -9,6 +9,7 @@ import { useAudioAnalyzer } from './hooks/useAudioAnalyzer';
 import { useFullscreen } from './hooks/useFullscreen';
 import { DEFAULT_SETTINGS, type VisualizerSettings } from './types/settings';
 import type { VisualizerMode } from './types/visualizer';
+import { VISUALIZER_MODES } from './visualizers';
 
 const INITIAL_STATS: AudioStatsSnapshot = {
   pitchHz: 0,
@@ -55,31 +56,48 @@ export function App() {
     setSettings((prev) => ({ ...DEFAULT_SETTINGS, showStats: prev.showStats }));
   }, []);
 
-  // Auto-dim floating dock after 4.5s of pointer inactivity while visualizing
+  // Auto-dim/hide floating dock after 3.5s of pointer inactivity & handle keyboard shortcuts
   useEffect(() => {
     if (showStartScreen) {
       setIsIdleHidden(false);
       return;
     }
 
-    let timeoutId = window.setTimeout(() => setIsIdleHidden(true), 4500);
+    let timeoutId = window.setTimeout(() => setIsIdleHidden(true), 3500);
     const wake = () => {
       setIsIdleHidden(false);
       window.clearTimeout(timeoutId);
-      timeoutId = window.setTimeout(() => setIsIdleHidden(true), 4500);
+      timeoutId = window.setTimeout(() => setIsIdleHidden(true), 3500);
+    };
+
+    const handleKey = (e: KeyboardEvent) => {
+      wake();
+      if (e.key === 'f' || e.key === 'F') {
+        void toggleFullscreen();
+      } else if (e.key === 'ArrowRight') {
+        setMode((prev) => {
+          const idx = VISUALIZER_MODES.findIndex((m) => m.id === prev);
+          return VISUALIZER_MODES[(idx + 1) % VISUALIZER_MODES.length].id;
+        });
+      } else if (e.key === 'ArrowLeft') {
+        setMode((prev) => {
+          const idx = VISUALIZER_MODES.findIndex((m) => m.id === prev);
+          return VISUALIZER_MODES[(idx - 1 + VISUALIZER_MODES.length) % VISUALIZER_MODES.length].id;
+        });
+      }
     };
 
     window.addEventListener('pointermove', wake, { passive: true });
     window.addEventListener('touchstart', wake, { passive: true });
-    window.addEventListener('keydown', wake);
+    window.addEventListener('keydown', handleKey);
 
     return () => {
       window.clearTimeout(timeoutId);
       window.removeEventListener('pointermove', wake);
       window.removeEventListener('touchstart', wake);
-      window.removeEventListener('keydown', wake);
+      window.removeEventListener('keydown', handleKey);
     };
-  }, [showStartScreen]);
+  }, [showStartScreen, toggleFullscreen]);
 
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-[#030306]">

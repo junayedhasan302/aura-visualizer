@@ -43,10 +43,19 @@ export class ColorEngine {
     const speed = settings.colorTransitionSpeed;
     const dt = clamp(deltaTime, 0.001, 0.1);
 
-    // Smooth interpolation factor tuned to avoid abrupt color flashing
-    const interp = 1 - Math.exp(-dt * 3.2 * speed);
+    // Freeze color evolution when live audio is active but song is paused/silent
+    if (audio.isActive && audio.playbackActivity < 0.02) {
+      return this.palette;
+    }
 
-    // 1. Continuous ambient drift so visuals evolve gracefully even in silence
+    const activityScale = audio.isActive ? audio.playbackActivity : 1;
+
+    // Smooth interpolation factor tuned to avoid abrupt color flashing;
+    // harsh/energetic tunes transition snappier, soft tunes glide gently
+    const tuneSnappiness = 0.75 + audio.harshness * 0.9;
+    const interp = 1 - Math.exp(-dt * 3.2 * speed * tuneSnappiness * activityScale);
+
+    // 1. Continuous ambient drift (only advances when audio is playing or on idle start screen)
     const idleDrift = time * 8 * speed;
 
     // 2. Pitch-to-hue mapping (logarithmic musical pitch -> 360 deg wheel)
@@ -94,6 +103,12 @@ export class ColorEngine {
       accentHue = wrapHue(primaryHue + 115 + treble * 40);
       satBoost = -22;
       lightBoost = 16;
+    } else if (mode === 'solid' || mode === 'solid-vocal') {
+      // Tune-aware solid color character:
+      // Soft tune -> velvety muted saturation; Light tune -> bright airy lightness; Harsh tune -> vivid punchy color
+      const lightTune = clamp(audio.spectralCentroid * audio.softness * 1.4, 0, 1);
+      satBoost = -audio.softness * 22 + audio.harshness * 22;
+      lightBoost = lightTune * 20 - audio.harshness * 6 + audio.vocalEnergy * 10;
     }
 
     const brightnessScale = clamp(settings.brightness, 0.25, 1.8);
