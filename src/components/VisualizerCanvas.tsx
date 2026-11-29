@@ -1,0 +1,182 @@
+import { useEffect, useRef } from 'react';
+import { ColorEngine } from '../services/colorEngine';
+import type { AudioAnalysisFrame } from '../types/audio';
+import type { VisualizerSettings } from '../types/settings';
+import type { VisualizerContext, VisualizerMode } from '../types/visualizer';
+import { detectDeviceProfile, PerformanceMonitor } from '../utils/performance';
+import { createVisualizerRegistry } from '../visualizers';
+
+export interface AudioStatsSnapshot {
+  pitchHz: number;
+  pitchNote: string | null;
+  pitchConfidence: number;
+  bass: number;
+  mid: number;
+  treble: number;
+  intensity: number;
+  fps: number;
+}
+
+interface VisualizerCanvasProps {
+  mode: VisualizerMode;
+  settings: VisualizerSettings;
+  analyzeAudio: (settings: VisualizerSettings, deltaTime: number) => AudioAnalysisFrame;
+  onStatsUpdate?: (stats: AudioStatsSnapshot) => void;
+}
+
+export function VisualizerCanvas({
+  mode,
+  settings,
+  analyzeAudio,
+  onStatsUpdate,
+}: VisualizerCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const modeRef = useRef<VisualizerMode>(mode);
+  const prevModeRef = useRef<VisualizerMode | null>(null);
+  const transitionRef = useRef<number>(1);
+
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  const analyzeRef = useRef(analyzeAudio);
+  analyzeRef.current = analyzeAudio;
+
+  const statsCbRef = useRef(onStatsUpdate);
+  statsCbRef.current = onStatsUpdate;
+
+  // Trigger smooth cross-fade when mode changes
+  useEffect(() => {
+    if (modeRef.current !== mode) {
+      prevModeRef.current = modeRef.current;
+      modeRef.current = mode;
+      transitionRef.current = 0;
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) return;
+
+    const deviceProfile = detectDeviceProfile();
+    const perfMonitor = new PerformanceMonitor(deviceProfile.baseQuality);
+    const colorEngine = new ColorEngine();
+    const registry = createVisualizerRegistry();
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, deviceProfile.maxDpr);
+
+    const applySize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, deviceProfile.maxDpr);
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      for (const renderer of Object.values(registry)) {
+        renderer.resize?.(width, height, perfMonitor.qualityScale);
+      }
+    };
+
+    for (const renderer of Object.values(registry)) {
+      renderer.init?.(width, height, perfMonitor.qualityScale);
+    }
+    applySize();
+
+    window.addEventListener('resize', applySize);
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    let elapsed = 0;
+    let lastStatsEmit = 0;
+    let disposed = false;
+
+    const renderLoop = (now: number) => {
+      if (disposed) return;
+
+      const deltaMs = Math.min(50, Math.max(1, now - lastTime));
+      const deltaTime = deltaMs / 1000;
+      lastTime = now;
+      elapsed += deltaTime;
+
+      const qualityScale = perfMonitor.recordFrame(deltaMs);
+      const currentSettings = settingsRef.current;
+      const audio = analyzeRef.current(currentSettings, deltaTime);
+      const activeMode = modeRef.current;
+
+      const palette = colorEngine.update(
+        audio,
+        currentSettings,
+        activeMode,
+        elapsed,
+        deltaTime
+      );
+
+      const renderContext: VisualizerContext = {
+        ctx,
+        width,
+        height,
+        dpr,
+        time: elapsed,
+        deltaTime,
+        audio,
+        palette,
+        settings: currentSettings,
+        qualityScale,
+      };
+
+      // Smooth cross-fade between previous and active visualizer modes
+      if (transitionRef.current < 1 && prevModeRef.current) {
+        transitionRef.current = Math.min(1, transitionRef.current + deltaTime * 1.65);
+        const prevRenderer = registry[prevModeRef.current];
+        const nextRenderer = registry[activeMode];
+        prevRenderer.render(renderContext, 1 - transitionRef.current);
+        nextRenderer.render(renderContext, transitionRef.current);
+        if (transitionRef.current >= 1) {
+          prevModeRef.current = null;
+        }
+      } else {
+        registry[activeMode].render(renderContext, 1);
+      }
+
+      // Throttled stats update (~12 Hz) only when stats HUD is visible
+      if (currentSettings.showStats && statsCbRef.current && now - lastStatsEmit > 85) {
+        lastStatsEmit = now;
+        statsCbRef.current({
+          pitchHz: audio.pitch.frequency,
+          pitchNote: audio.pitch.note,
+          pitchConfidence: audio.pitch.confidence,
+          bass: audio.bands.bass,
+          mid: audio.bands.mid,
+          treble: audio.bands.treble,
+          intensity: audio.intensity,
+          fps: perfMonitor.fps,
+        });
+      }
+
+      rafId = window.requestAnimationFrame(renderLoop);
+    };
+
+    rafId = window.requestAnimationFrame(renderLoop);
+
+    return () => {
+      disposed = true;
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', applySize);
+      for (const renderer of Object.values(registry)) {
+        renderer.dispose?.();
+      }
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="fixed inset-0 block w-full h-full pointer-events-none"
+      aria-hidden="true"
+    />
+  );
+}

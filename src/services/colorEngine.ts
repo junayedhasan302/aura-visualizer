@@ -1,0 +1,140 @@
+import type { AudioAnalysisFrame } from '../types/audio';
+import type { VisualizerSettings } from '../types/settings';
+import type { ColorPalette, VisualizerMode } from '../types/visualizer';
+import {
+  createDynamicColor,
+  hsvToDynamicColorInto,
+  lerpColorInto,
+  wrapHue,
+} from '../utils/colorUtils';
+import { clamp, lerp, lerpAngle } from '../utils/smoothing';
+
+/**
+ * Algorithmic Audio-to-Color Engine.
+ * Continuously synthesizes millions of HSL/HSV/RGB color combinations
+ * from live frequency bands, pitch, amplitude, and spectral centroid.
+ */
+export class ColorEngine {
+  private palette: ColorPalette;
+  private baseHue = 225;
+  private temperature = 0;
+
+  constructor() {
+    this.palette = {
+      primary: createDynamicColor(235, 78, 42),
+      secondary: createDynamicColor(195, 82, 52),
+      accent: createDynamicColor(310, 88, 62),
+      background: createDynamicColor(240, 55, 8),
+      highlight: createDynamicColor(185, 95, 78),
+      hueAngle: 225,
+      temperature: 0,
+    };
+  }
+
+  public update(
+    audio: AudioAnalysisFrame,
+    settings: VisualizerSettings,
+    mode: VisualizerMode,
+    time: number,
+    deltaTime: number
+  ): ColorPalette {
+    const { bass, mid, treble } = audio.bands;
+    const intensity = audio.intensity;
+    const speed = settings.colorTransitionSpeed;
+    const dt = clamp(deltaTime, 0.001, 0.1);
+
+    // Smooth interpolation factor tuned to avoid abrupt color flashing
+    const interp = 1 - Math.exp(-dt * 3.2 * speed);
+
+    // 1. Continuous ambient drift so visuals evolve gracefully even in silence
+    const idleDrift = time * 8 * speed;
+
+    // 2. Pitch-to-hue mapping (logarithmic musical pitch -> 360 deg wheel)
+    // Falls back smoothly to spectral centroid + dominant frequency when pitch confidence is low
+    let pitchHueOffset = 0;
+    if (audio.pitch.confidence > 0.5 && audio.pitch.frequency > 0) {
+      const logPitch = Math.log2(clamp(audio.pitch.frequency, 55, 1400) / 55) / Math.log2(1400 / 55);
+      pitchHueOffset = logPitch * 280 * audio.pitch.confidence;
+    } else {
+      pitchHueOffset = audio.spectralCentroid * 220;
+    }
+
+    // 3. Band-driven hue & temperature synthesis
+    // Bass pushes toward deep warm tones (reds/ambers/magentas); treble pushes toward cool electric tones
+    const targetTemp = clamp((bass * 1.15 - treble * 0.95) * 1.2, -1, 1);
+    this.temperature = lerp(this.temperature, targetTemp, interp * 0.8);
+
+    // Continuous base hue combining drift, pitch/centroid, and band balance
+    const bandHueShift = bass * -45 + mid * 35 + treble * 75;
+    const rawTargetHue = wrapHue(215 + idleDrift + pitchHueOffset + bandHueShift);
+    this.baseHue = lerpAngle(this.baseHue, rawTargetHue, interp * 0.55);
+
+    // Mode-specific harmonic offsets (still 100% continuous & audio-driven, not static palettes)
+    let primaryHue = this.baseHue;
+    let secondaryHue = wrapHue(this.baseHue + 42 + mid * 48);
+    let accentHue = wrapHue(this.baseHue + 155 + treble * 65);
+    let satBoost = 0;
+    let lightBoost = 0;
+
+    if (mode === 'aurora') {
+      // Northern lights: emerald/cyan/violet/magenta ribbons
+      primaryHue = wrapHue(145 + bass * 110 + pitchHueOffset * 0.45 + Math.sin(time * 0.18) * 30);
+      secondaryHue = wrapHue(primaryHue + 55 + mid * 50);
+      accentHue = wrapHue(primaryHue + 135 + treble * 60);
+    } else if (mode === 'neon') {
+      // Electric high-saturation complementary neon
+      primaryHue = wrapHue(this.baseHue + bass * 40);
+      secondaryHue = wrapHue(primaryHue + 180 - mid * 35);
+      accentHue = wrapHue(primaryHue + 95 + treble * 75);
+      satBoost = 14;
+      lightBoost = 6;
+    } else if (mode === 'dream') {
+      // Soft pastel luminous hues
+      secondaryHue = wrapHue(primaryHue + 35 + mid * 25);
+      accentHue = wrapHue(primaryHue + 115 + treble * 40);
+      satBoost = -22;
+      lightBoost = 16;
+    }
+
+    const brightnessScale = clamp(settings.brightness, 0.25, 1.8);
+    const ampBoost = intensity * 26 * settings.visualIntensity;
+
+    // Primary: Bass-driven deep & warm foundation
+    const pSat = clamp(68 + bass * 26 + intensity * 12 + satBoost, 28, 98);
+    const pLight = clamp((28 + bass * 22 + ampBoost * 0.65 + lightBoost) * brightnessScale, 12, 76);
+    lerpColorInto(this.palette.primary, primaryHue, pSat, pLight, interp);
+
+    // Secondary: Mid-driven vibrant & balanced core
+    const sSat = clamp(72 + mid * 24 + satBoost, 32, 98);
+    const sLight = clamp((38 + mid * 24 + ampBoost * 0.75 + lightBoost) * brightnessScale, 18, 82);
+    lerpColorInto(this.palette.secondary, secondaryHue, sSat, sLight, interp);
+
+    // Accent: Treble-driven bright & energetic highlights (using HSV for vividness)
+    const aSat = clamp(75 + treble * 25 + satBoost * 0.6, 35, 100);
+    const aVal = clamp((62 + treble * 32 + audio.spectralFlux * 16) * brightnessScale, 30, 100);
+    const tempAccent = createDynamicColor(accentHue, aSat, 60);
+    hsvToDynamicColorInto(accentHue, aSat, aVal, tempAccent);
+    lerpColorInto(this.palette.accent, tempAccent.h, tempAccent.s, tempAccent.l, interp * 1.15);
+
+    // Background: Deep atmospheric tint
+    const bgHue = wrapHue(primaryHue - 18);
+    const bgSat = clamp(45 + intensity * 28, 25, 82);
+    const bgLight = clamp((5 + bass * 10 + intensity * 6) * brightnessScale, 2, 22);
+    lerpColorInto(this.palette.background, bgHue, bgSat, bgLight, interp * 0.7);
+
+    // Highlight: Luminous core for glows & particles
+    const hlHue = wrapHue(lerpAngle(secondaryHue, accentHue, 0.5));
+    const hlSat = clamp(80 + treble * 18 + satBoost * 0.4, 40, 100);
+    const hlLight = clamp((65 + intensity * 26 + audio.spectralFlux * 12) * brightnessScale, 42, 94);
+    lerpColorInto(this.palette.highlight, hlHue, hlSat, hlLight, interp * 1.2);
+
+    this.palette.hueAngle = this.baseHue;
+    this.palette.temperature = this.temperature;
+
+    return this.palette;
+  }
+
+  public get current(): ColorPalette {
+    return this.palette;
+  }
+}
