@@ -57,9 +57,9 @@ export function SettingsPanel({
     max: number;
     step: number;
   }> = [
-    { key: 'sensitivity', label: 'Audio Sensitivity', min: 0.2, max: 3.0, step: 0.05 },
+    { key: 'sensitivity', label: 'Audio Sensitivity', min: 0.2, max: 5.0, step: 0.05 },
     { key: 'smoothing', label: 'Frequency Smoothing', min: 0.1, max: 0.95, step: 0.02 },
-    { key: 'colorTransitionSpeed', label: 'Color Transition Speed', min: 0.2, max: 3.0, step: 0.05 },
+    { key: 'colorTransitionSpeed', label: 'Color Transition Speed', min: 0.2, max: 5.0, step: 0.05 },
     { key: 'animationSpeed', label: 'Animation Speed', min: 0.2, max: 2.5, step: 0.05 },
     { key: 'particleDensity', label: 'Particle & Word Density', min: 0.1, max: 2.0, step: 0.05 },
     { key: 'brightness', label: 'Background Brightness', min: 0.25, max: 1.8, step: 0.05 },

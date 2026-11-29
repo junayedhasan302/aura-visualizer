@@ -250,7 +250,7 @@ export function ControlPanel({
             <input
               type="range"
               min={0.2}
-              max={3.0}
+              max={5.0}
               step={0.05}
               value={settings.sensitivity}
               onChange={(e) => onUpdateSetting('sensitivity', parseFloat(e.target.value))}

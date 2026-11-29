@@ -234,11 +234,11 @@ export class FrequencyAnalyzer {
     }
     const rawRms = Math.sqrt(sumSq / this.waveform.length);
 
-    // Apply user sensitivity with soft-knee compression so loud sounds don't clip flat
-    const sens = settings.sensitivity;
+    // Apply user sensitivity with soft-knee compression so quiet & loud tracks both pop
+    const sens = settings.sensitivity * 1.35;
     const rawBass = softCompress((bassCount > 0 ? bassSum / bassCount : 0) * sens * settings.bassSensitivity);
-    const rawMid = softCompress((midCount > 0 ? midSum / midCount : 0) * sens * 1.15);
-    const rawTreble = softCompress((trebleCount > 0 ? trebleSum / trebleCount : 0) * sens * settings.trebleSensitivity * 1.35);
+    const rawMid = softCompress((midCount > 0 ? midSum / midCount : 0) * sens * 1.25);
+    const rawTreble = softCompress((trebleCount > 0 ? trebleSum / trebleCount : 0) * sens * settings.trebleSensitivity * 1.45);
 
     this.frame.bands.rawBass = rawBass;
     this.frame.bands.rawMid = rawMid;
@@ -311,15 +311,15 @@ export class FrequencyAnalyzer {
     this.frame.instruments.vocals = this.vocalsFilter.update(rawLead, dtScale);
     this.frame.instruments.hihat = this.hihatFilter.update(rawHihat, dtScale);
 
-    // Beat detection on kick + snare onset with 150ms cooldown
-    const beatEnergy = rawKick * 0.72 + rawSnare * 0.28;
+    // Beat detection on kick + snare onset with 110ms cooldown for fast rhythmic sync
+    const beatEnergy = rawKick * 0.7 + rawSnare * 0.3;
     const avgBeat = this.kickAvgFilter.update(beatEnergy, dtScale);
     const nowMs = this.frame.timestamp;
-    if (hasAudioSignal && beatEnergy > avgBeat * 1.26 + 0.08 && nowMs - this.lastBeatMs > 150) {
+    if (hasAudioSignal && beatEnergy > avgBeat * 1.16 + 0.045 && nowMs - this.lastBeatMs > 110) {
       this.beatPulse = 1.0;
       this.lastBeatMs = nowMs;
     } else {
-      this.beatPulse *= Math.pow(0.018, clamp(deltaTime, 0.004, 0.05));
+      this.beatPulse *= Math.pow(0.012, clamp(deltaTime, 0.004, 0.05));
     }
     this.beatPhase += deltaTime * (1.2 + this.beatPulse * 2.8) * this.frame.playbackActivity;
     this.frame.instruments.beatPulse = this.beatPulse;
@@ -398,6 +398,6 @@ export class FrequencyAnalyzer {
 
 function softCompress(x: number): number {
   if (x <= 0) return 0;
-  // Smooth asymptotic curve approaching 1.0 without harsh clipping
-  return clamp(1 - Math.exp(-x * 1.45), 0, 1);
+  // Responsive asymptotic curve approaching 1.0
+  return clamp(1 - Math.exp(-x * 2.1), 0, 1);
 }

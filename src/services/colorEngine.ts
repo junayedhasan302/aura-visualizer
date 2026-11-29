@@ -18,6 +18,8 @@ export class ColorEngine {
   private palette: ColorPalette;
   private baseHue = 225;
   private temperature = 0;
+  private prevBeatPulse = 0;
+  private beatHueOffset = 0;
 
   constructor() {
     this.palette = {
@@ -53,11 +55,23 @@ export class ColorEngine {
     }
 
     const activityScale = audio.isActive ? audio.playbackActivity : 1;
+    const inst = audio.instruments;
 
-    // Smooth interpolation factor tuned to avoid abrupt color flashing;
-    // harsh/energetic tunes transition snappier, soft tunes glide gently
-    const tuneSnappiness = 0.75 + audio.harshness * 0.9;
-    const interp = 1 - Math.exp(-dt * 3.2 * speed * tuneSnappiness * activityScale);
+    // Fast beat-synced color jump on every kick/snare beat hit
+    if (inst.beatPulse > 0.78 && this.prevBeatPulse <= 0.78) {
+      this.beatHueOffset = wrapHue(
+        this.beatHueOffset + 38 + inst.kick * 45 + inst.hihat * 32
+      );
+    }
+    this.prevBeatPulse = inst.beatPulse;
+
+    // Fast, punchy interpolation boosted by beatPulse and colorTransitionSpeed
+    const tuneSnappiness = 0.9 + audio.harshness * 1.1 + inst.beatPulse * 2.6;
+    const interp = clamp(
+      1 - Math.exp(-dt * 4.8 * speed * tuneSnappiness * activityScale),
+      0,
+      1
+    );
 
     // 1. Continuous ambient drift (only advances when audio is playing or on idle start screen)
     const idleDrift = time * 8 * speed;
@@ -77,10 +91,12 @@ export class ColorEngine {
     const targetTemp = clamp((bass * 1.15 - treble * 0.95) * 1.2, -1, 1);
     this.temperature = lerp(this.temperature, targetTemp, interp * 0.8);
 
-    // Continuous base hue combining drift, pitch/centroid, and band balance
-    const bandHueShift = bass * -45 + mid * 35 + treble * 75;
-    const rawTargetHue = wrapHue(215 + idleDrift + pitchHueOffset + bandHueShift);
-    this.baseHue = lerpAngle(this.baseHue, rawTargetHue, interp * 0.55);
+    // Continuous base hue combining drift, pitch/centroid, band balance, and beat-jump offset
+    const bandHueShift = bass * -55 + mid * 45 + treble * 95;
+    const rawTargetHue = wrapHue(
+      215 + idleDrift + this.beatHueOffset + pitchHueOffset + bandHueShift
+    );
+    this.baseHue = lerpAngle(this.baseHue, rawTargetHue, clamp(interp * 0.85, 0, 1));
 
     // Mode-specific harmonic offsets (still 100% continuous & audio-driven, not static palettes)
     let primaryHue = this.baseHue;
@@ -148,7 +164,6 @@ export class ColorEngine {
     lerpColorInto(this.palette.highlight, hlHue, hlSat, hlLight, interp * 1.2);
 
     // Per-instrument synchronized color channels
-    const inst = audio.instruments;
     lerpColorInto(
       this.palette.kickColor,
       wrapHue(primaryHue - 25 + inst.beatPulse * 18),
